@@ -1,0 +1,99 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pixel-Uhr</title><meta name="claude:search" content="Demo der Einstellungsseite einer selbstgebauten LED-Pixel-Uhr mit 32x8 Punkten. Man tippt einen eigenen Text, wählt Farben für Text und Uhrzeit und sieht die Anzeige live in einer simulierten Punktmatrix. Dunkles, schlichtes Handy-Layout wie eine Geräte-Webseite."><style>
+*{box-sizing:border-box}body{margin:0;background:#111214;color:#F2F2F0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:440px;margin:0 auto;padding:32px 20px 40px;display:flex;flex-direction:column;gap:16px}
+h1{margin:0;font-size:28px;line-height:1.2}p{margin:0}.muted{color:#A9AAB2;font-size:14px}
+.card{background:#1a1b1f;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}
+button,.btn{height:52px;border:0;border-radius:14px;background:#FFB02E;color:#1a1200;font-size:16px;font-weight:600;cursor:pointer;width:100%}
+button.sec{background:#25262b;color:#F2F2F0}
+input[type=text],input[type=password]{height:50px;border-radius:12px;border:1px solid #2c2d33;background:#111214;color:#F2F2F0;font-size:16px;padding:0 14px;width:100%}
+input[type=range]{width:100%;accent-color:#FFB02E}
+.net{display:flex;justify-content:space-between;align-items:center;height:52px;padding:0 14px;border-radius:12px;background:#111214;border:2px solid transparent;color:#F2F2F0;font-size:16px;width:100%;cursor:pointer}
+.net.sel{border-color:#FFB02E}
+.row{display:flex;align-items:center;gap:12px;min-height:52px}.row span{flex:1}
+.sw{appearance:none;width:50px;height:30px;border-radius:15px;background:#3a3b42;position:relative;cursor:pointer;flex:none}
+.sw:checked{background:#FFB02E}.sw:after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:12px;background:#fff;transition:left .15s}
+.sw:checked:after{left:23px}.sw:disabled{opacity:.35}
+canvas{width:100%;background:#050506;border-radius:12px;border:6px solid #1d1e22;image-rendering:pixelated}
+.dots{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.dot{width:40px;height:40px;border-radius:20px;border:3px solid #111214;cursor:pointer;padding:0;flex:none}.dot.sel{border-color:#fff}
+.pick{position:relative;width:40px;height:40px;border-radius:20px;background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red);border:3px solid #111214;overflow:hidden;flex:none}.pick.sel{border-color:#fff}
+.pick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;border:0;padding:0}
+.two{display:flex;gap:10px}.two button{flex:1}
+</style></head><body><main><p class="muted" style="background:#25262b;border-radius:12px;padding:10px 14px">Demo im Browser: So sieht die Seite auf der Uhr aus (pixeluhr.local). Alles funktioniert hier nur zum Ausprobieren, an keine echte Uhr angeschlossen.</p>
+<div style="display:flex;justify-content:space-between;align-items:center"><h1>Pixel-Uhr</h1><span id="on" class="muted" style="color:#4ade80">● online</span></div>
+<canvas id="m" width="320" height="80"></canvas>
+<p class="muted" style="text-align:center;margin-top:-8px">Live-Vorschau: genau das zeigt die Uhr</p>
+<div class="card">
+<label for="txt" style="font-weight:600">Dein Text</label>
+<input type="text" id="txt" maxlength="150" placeholder="z. B. Willkommen zu Hause!">
+<div class="dots" id="tcol"></div>
+<div class="two"><button class="sec" onclick="sendText(0)">Einmal zeigen</button><button onclick="sendText(1)">Immer wieder zeigen</button></div>
+<p class="muted" id="cur"></p>
+<button class="sec" id="del" onclick="txt.value='';sendText(1)" style="display:none">Text entfernen</button>
+</div>
+<div class="card">
+<p style="font-weight:600">Farbe der Uhrzeit</p>
+<div class="dots" id="ccol"></div>
+</div>
+<div class="card"><label for="b" style="display:flex;justify-content:space-between;font-weight:600">Helligkeit <span class="muted" id="bv"></span></label>
+<input type="range" id="b" min="5" max="100" oninput="bv.textContent=this.value+' %'" onchange="post('/api/set','b='+this.value)"></div>
+<div class="card"><p class="muted" id="info"></p>
+<button class="sec" onclick="post('/api/reset','')">WLAN neu einrichten</button></div>
+</main><script>{
+const F={" ": [3, "000000000000000"], "0": [3, "111101101101111"], "1": [3, "010110010010111"], "2": [3, "111001111100111"], "3": [3, "111001111001111"], "4": [3, "101101111001001"], "5": [3, "111100111001111"], "6": [3, "111100111101111"], "7": [3, "111001001010010"], "8": [3, "111101111101111"], "9": [3, "111101111001111"], "A": [3, "010101111101101"], "B": [3, "110101110101110"], "C": [3, "011100100100011"], "D": [3, "110101101101110"], "E": [3, "111100110100111"], "F": [3, "111100110100100"], "G": [3, "011100101101011"], "H": [3, "101101111101101"], "I": [3, "111010010010111"], "J": [3, "001001001101010"], "K": [3, "101101110101101"], "L": [3, "100100100100111"], "M": [3, "101111111101101"], "N": [3, "110101101101101"], "O": [3, "010101101101010"], "P": [3, "110101110100100"], "Q": [3, "010101101110011"], "R": [3, "110101110101101"], "S": [3, "011100010001110"], "T": [3, "111010010010010"], "U": [3, "101101101101111"], "V": [3, "101101101101010"], "W": [3, "101101111111101"], "X": [3, "101101010101101"], "Y": [3, "101101010010010"], "Z": [3, "111001010100111"], ":": [1, "01010"], ".": [1, "00001"], ",": [1, "00011"], "!": [1, "11101"], "'": [1, "11000"], "?": [3, "111001011000010"], "-": [3, "000000111000000"], "+": [3, "000010111010000"], "/": [3, "001001010100100"], "%": [3, "101001010100101"], "=": [3, "000111000111000"], "(": [2, "0110101001"], ")": [2, "1001010110"], "Ä": [3, "101010101111101"], "Ö": [3, "101000111101111"], "Ü": [3, "101000101101111"], "ß": [3, "110101110101110"], "°": [2, "1111000000"]},W=32,H=8;
+const st={b:40,t:'Willkommen zu Hause!',tc:'FFB02E',cc:'F2F2F0',msg:null,x:W,passes:0,start:0,last:0,clockSince:Date.now()};
+const fb=new Array(W*H).fill('000000');
+const glyph=c=>{c=c.toUpperCase();return F[c]||F['?']};
+const tw=s=>{let w=0;for(const c of s)w+=glyph(c)[0]+1;return w?w-1:0};
+const px=(x,y,c)=>{if(x>=0&&x<W&&y>=0&&y<H)fb[y*W+x]=c};
+function text(s,x,y,c){for(const ch of s){const[g,b]=glyph(ch);for(let r=0;r<5;r++)for(let k=0;k<g;k++)if(b[r*g+k]=='1')px(x+k,y+r,c);x+=g+1}}
+function setMsg(t,c,p){st.msg={t,c};st.x=W;st.passes=p;st.start=Date.now()}
+function frame(){
+ fb.fill('000000');const now=Date.now();
+ if(st.passes>0){const w=tw(st.msg.t);
+  if(w<=W){text(st.msg.t,(W-w>>1),1,st.msg.c);if(now-st.start>5000){st.start=now;st.passes--}}
+  else{text(st.msg.t,st.x,1,st.msg.c);if(now-st.last>45){st.last=now;if(--st.x<-w){st.x=W;st.passes--}}}
+  st.clockSince=now}
+ else{const d=new Date(),hh=String(d.getHours()).padStart(2,'0'),mm=String(d.getMinutes()).padStart(2,'0');
+  const colon=d.getSeconds()%2==0,s=hh+':'+mm,x=(W-tw(s))>>1;
+  if(colon)text(s,x,1,st.cc);else{text(hh,x,1,st.cc);text(mm,x+tw(hh)+3,1,st.cc)}
+  const today=(d.getDay()+6)%7;for(let i=0;i<7;i++)for(let k=0;k<3;k++)px(2+i*4+k,7,i==today?'FFB02E':'303030');
+  if(st.t&&now-st.clockSince>10000)setMsg(st.t,st.tc,1)}
+ const f=st.b/100*0.85+0.15;
+ return fb.map(h=>{if(h=='000000')return h;const n=parseInt(h,16);return[n>>16,n>>8&255,n&255].map(v=>Math.round(v*f).toString(16).padStart(2,'0')).join('').toUpperCase()}).join('')}
+const q=b=>Object.fromEntries(new URLSearchParams(b||''));
+const ok=v=>Promise.resolve(new Response(typeof v=='string'?v:JSON.stringify(v)));
+window.fetch=(u,o={})=>{const a=q(o.body);
+ if(u=='/api/frame')return ok(frame());
+ if(u=='/api/info')return ok({ssid:'Zuhause',rssi:-58,ip:'192.168.178.210',ver:'0.2.0',b:st.b,t:st.t,tc:st.tc,tr:true,cc:st.cc});
+ if(u=='/api/set'){if(a.b)st.b=+a.b;if(a.cc)st.cc=a.cc;return ok('ok')}
+ if(u=='/api/text'){const t=(a.t||'').trim();if(a.r!='0'||!t){st.t=t;st.tc=a.c}
+  if(t)setMsg(t,a.c,1);else st.passes=0;st.clockSince=Date.now();return ok('ok')}
+ return ok('ok')};
+}
+
+
+const C=['FFB02E','F2F2F0','FF5A5A','FF7EB6','B57BFF','7CC4FF','4ADE80','FFE14D'];
+function post(u,b){return fetch(u,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:b})}
+function palette(el,cur,onpick){
+ el.innerHTML=C.map(c=>'<button type="button" class="dot" aria-label="Farbe #'+c+'" style="background:#'+c+'" data-c="'+c+'"></button>').join('')+
+ '<label class="pick" title="Eigene Farbe"><input type="color" aria-label="Eigene Farbe"></label>';
+ const pk=el.querySelector('.pick'),inp=pk.querySelector('input');
+ const mark=c=>{let hit=false;el.querySelectorAll('.dot').forEach(d=>{const s=d.dataset.c==c;d.classList.toggle('sel',s);hit=hit||s});pk.classList.toggle('sel',!hit);if(!hit)pk.style.background='#'+c;inp.value='#'+c.toLowerCase()};
+ el.querySelectorAll('.dot').forEach(d=>d.onclick=()=>{mark(d.dataset.c);onpick(d.dataset.c)});
+ inp.oninput=()=>{const c=inp.value.slice(1).toUpperCase();mark(c);onpick(c)};
+ mark(cur);return mark}
+let tc='FFB02E',saved='';
+const markT=palette(tcol,tc,c=>tc=c);
+const markC=palette(ccol,'F2F2F0',c=>post('/api/set','cc='+c));
+function showCur(){cur.textContent=saved?'Läuft immer wieder: „'+saved+'“':'Kein Text gespeichert, die Uhr zeigt nur die Uhrzeit.';del.style.display=saved?'':'none'}
+function sendText(r){const t=txt.value.trim();if(!t&&!r)return;
+ post('/api/text','t='+encodeURIComponent(t)+'&c='+tc+'&r='+r).then(()=>{if(r){saved=t}showCur()})}
+const g=m.getContext('2d');
+function draw(h){g.fillStyle='#050506';g.fillRect(0,0,320,80);for(let i=0;i<256;i++){const x=i%32,y=i>>5,c=h.substr(i*6,6);
+g.fillStyle=c=='000000'?'#1a1b1f':'#'+c;g.beginPath();g.arc(x*10+5,y*10+5,4,0,7);g.fill()}}
+function poll(){fetch('/api/frame').then(r=>r.text()).then(h=>{draw(h);on.style.opacity=1;setTimeout(poll,150)}).catch(()=>{on.style.opacity=.3;setTimeout(poll,1000)})}
+fetch('/api/info').then(r=>r.json()).then(i=>{b.value=i.b;bv.textContent=i.b+' %';saved=i.t;txt.value=i.t;tc=i.tc;markT(i.tc);markC(i.cc);showCur();
+ info.textContent='WLAN „'+i.ssid+'“ · Signal '+i.rssi+' dBm · IP '+i.ip+' · Version '+i.ver});
+poll();
+</script></body></html>

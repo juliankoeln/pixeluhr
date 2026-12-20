@@ -1,0 +1,28 @@
+name: Firmware bauen
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install platformio esptool
+      - run: pio run
+      - name: Eine Datei zum Flashen erzeugen (ab Adresse 0x0)
+        run: |
+          B=.pio/build/pixeluhr
+          BOOTAPP=$(find ~/.platformio/packages/framework-arduinoespressif32 -name boot_app0.bin | head -1)
+          python -m esptool --chip esp32 merge_bin -o pixeluhr-factory.bin \
+            --flash_mode dio --flash_size 4MB \
+            0x1000 $B/bootloader.bin 0x8000 $B/partitions.bin 0xe000 $BOOTAPP 0x10000 $B/firmware.bin
+          cp $B/firmware.bin pixeluhr-update.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pixeluhr-firmware
+          path: |
+            pixeluhr-factory.bin
+            pixeluhr-update.bin

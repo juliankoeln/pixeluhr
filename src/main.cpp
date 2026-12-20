@@ -1,0 +1,350 @@
+// Pixel-Uhr Firmware – einfache Version
+// Einrichtung per eigenem WLAN, Heim-WLAN, pixeluhr.local, Uhrzeit aus dem Internet,
+// eigener Text mit Farbe (einmal oder im Wechsel mit der Uhr), Uhrfarbe, Helligkeit,
+// Einstellungsseite mit Live-Vorschau der Matrix.
+// Läuft auch ohne angeschlossene Matrix (Vorschau im Browser).
+
+#include <Arduino.h>
+#include <WiFi.h>
+#include <WebServer.h>
+#include <DNSServer.h>
+#include <ESPmDNS.h>
+#include <Preferences.h>
+#include <Adafruit_NeoPixel.h>
+#include <time.h>
+#include "font.h"
+#include "web.h"
+
+#define FW_VERSION   "0.2.0"
+#define PIN_MATRIX   32      // Datenleitung zur Matrix (wie AWTRIX)
+#define PIN_BOOT     0       // BOOT-Taste: 5 s halten = WLAN löschen
+#define W 32
+#define H 8
+#define MAX_BRIGHT   120     // Obergrenze (von 255), schont das 4-A-Netzteil
+
+// --- Matrix-Verkabelung: BTF 8x32 läuft spaltenweise im Zickzack.
+// Falls das Bild später gespiegelt oder zerhackt aussieht: hier umstellen.
+#define SERPENTINE_COLUMNS true
+#define FLIP_X false
+#define FLIP_Y false
+
+Adafruit_NeoPixel strip(W * H, PIN_MATRIX, NEO_GRB + NEO_KHZ800);
+WebServer server(80);
+DNSServer dns;
+Preferences prefs;
+
+uint32_t fb[H][W];           // Bildspeicher, 0xRRGGBB
+bool setupMode = false;
+bool hasCreds = false;
+String devId, apSsid, apPass;
+int brightness = 40;         // Prozent
+
+// Laufende Anzeige (Text oder Statusmeldung)
+uint16_t msgGlyphs[160];
+size_t msgLen = 0;
+uint32_t msgColor = 0xFFB02E;
+int msgX = W, msgPasses = 0;
+uint32_t lastScroll = 0, msgStart = 0;
+
+// Eigener Text (bleibt nach Neustart erhalten)
+String myText = "";
+uint32_t myColor = 0xFFB02E;
+bool myRepeat = true;          // true = immer wieder im Wechsel mit der Uhr
+uint32_t clockColor = 0xF2F2F0;
+#define CLOCK_SECONDS 10       // so lange steht die Uhr, bevor der Text wieder kommt
+#define STATIC_SECONDS 5       // so lange steht ein kurzer Text, der ganz auf die Matrix passt
+uint32_t clockSince = 0;
+
+// ---------- Zeichnen ----------
+void clearFb() { memset(fb, 0, sizeof(fb)); }
+void px(int x, int y, uint32_t c) { if (x >= 0 && x < W && y >= 0 && y < H) fb[y][x] = c; }
+
+int drawGlyph(const Glyph *g, int x, int y, uint32_t c) {
+  for (int r = 0; r < 5; r++)
+    for (int k = 0; k < g->w; k++)
+      if (g->bits[r * g->w + k] == '1') px(x + k, y + r, c);
+  return g->w + 1;
+}
+int textWidth(const uint16_t *t, size_t n) {
+  int w = 0; for (size_t i = 0; i < n; i++) w += findGlyph(t[i])->w + 1; return w ? w - 1 : 0;
+}
+void drawText(const uint16_t *t, size_t n, int x, int y, uint32_t c) {
+  for (size_t i = 0; i < n; i++) x += drawGlyph(findGlyph(t[i]), x, y, c);
+}
+void drawStr(const String &s, int x, int y, uint32_t c) {
+  uint16_t buf[40]; size_t n = decodeUtf8(s, buf, 40); drawText(buf, n, x, y, c);
+}
+int strWidth(const String &s) { uint16_t buf[40]; size_t n = decodeUtf8(s, buf, 40); return textWidth(buf, n); }
+
+uint16_t ledIndex(int x, int y) {
+  if (FLIP_X) x = W - 1 - x;
+  if (FLIP_Y) y = H - 1 - y;
+  if (SERPENTINE_COLUMNS) return (x % 2 == 0) ? x * H + y : x * H + (H - 1 - y);
+  return y * W + x;
+}
+void show() {
+  for (int y = 0; y < H; y++)
+    for (int x = 0; x < W; x++) {
+      uint32_t c = fb[y][x];
+      strip.setPixelColor(ledIndex(x, y), (c >> 16) & 255, (c >> 8) & 255, c & 255);
+    }
+  strip.setBrightness(map(brightness, 0, 100, 0, MAX_BRIGHT));
+  strip.show();
+}
+
+// ---------- Anzeigen ----------
+void drawClock() {
+  struct tm t;
+  bool ok = getLocalTime(&t, 0) && t.tm_year > 120;
+  char buf[6];
+  if (ok) snprintf(buf, sizeof(buf), "%02d:%02d", t.tm_hour, t.tm_min);
+  else strcpy(buf, "--:--");
+  bool colon = !ok || (millis() / 1000) % 2 == 0;
+  String s(buf);
+  if (!colon) s.setCharAt(2, ' ');
+  int w = strWidth(String(buf));
+  int x = (W - w) / 2;
+  // Doppelpunkt ist 1 breit, Leerzeichen 3 -> beim Blinken Position halten
+  if (!colon) {
+    drawStr(s.substring(0, 2), x, 1, clockColor);
+    drawStr(s.substring(3), x + strWidth(s.substring(0, 2)) + 3, 1, clockColor);
+  } else drawStr(s, x, 1, clockColor);
+  // Wochentagsleiste unten (Mo..So), heute hell
+  int today = ok ? (t.tm_wday + 6) % 7 : -1;
+  for (int d = 0; d < 7; d++)
+    for (int k = 0; k < 3; k++) px(2 + d * 4 + k, 7, d == today ? 0xFFB02E : 0x303030);
+}
+
+// Passt der Text ganz auf die Matrix, steht er still in der Mitte, sonst läuft er durch.
+void drawScroll() {
+  int tw = textWidth(msgGlyphs, msgLen);
+  if (tw <= W) {
+    drawText(msgGlyphs, msgLen, (W - tw) / 2, 1, msgColor);
+    if (millis() - msgStart > STATIC_SECONDS * 1000UL) { msgStart = millis(); msgPasses--; }
+    return;
+  }
+  drawText(msgGlyphs, msgLen, msgX, 1, msgColor);
+  if (millis() - lastScroll > 45) {
+    lastScroll = millis();
+    if (--msgX < -tw) { msgX = W; msgPasses--; }
+  }
+}
+
+void setMessage(const String &t, uint32_t c, int passes) {
+  msgLen = decodeUtf8(t, msgGlyphs, 160);
+  msgColor = c; msgX = W; msgPasses = passes; msgStart = millis();
+}
+
+void loadText() {
+  prefs.begin("cfg", true);
+  myText = prefs.getString("t", "");
+  myColor = prefs.getUInt("tc", 0xFFB02E);
+  myRepeat = prefs.getBool("tr", true);
+  clockColor = prefs.getUInt("cc", 0xF2F2F0);
+  prefs.end();
+}
+
+String hex6(uint32_t c) { char b[7]; snprintf(b, sizeof(b), "%06X", (unsigned)(c & 0xFFFFFF)); return b; }
+uint32_t parseHex(const String &s, uint32_t def) {
+  String h = s; h.replace("#", "");
+  if (h.length() != 6) return def;
+  return strtoul(h.c_str(), nullptr, 16);
+}
+
+// ---------- WLAN ----------
+void startSetupMode() {
+  setupMode = true;
+  WiFi.disconnect(true);
+  WiFi.mode(WIFI_AP_STA);
+  WiFi.softAP(apSsid.c_str(), apPass.c_str());
+  dns.start(53, "*", WiFi.softAPIP());   // jede Adresse -> Uhr (Einrichtungsseite geht von selbst auf)
+  setMessage("SETUP " + devId, 0xFFB02E, 1000000);
+  Serial.printf("Einrichtungs-WLAN: %s  Passwort: %s  Seite: http://%s\n",
+                apSsid.c_str(), apPass.c_str(), WiFi.softAPIP().toString().c_str());
+}
+
+bool connectHome() {
+  prefs.begin("wifi", true);
+  String ssid = prefs.getString("ssid", ""), pw = prefs.getString("pw", "");
+  prefs.end();
+  hasCreds = !ssid.isEmpty();
+  if (!hasCreds) return false;
+  WiFi.mode(WIFI_STA);
+  WiFi.setHostname("pixeluhr");
+  WiFi.begin(ssid.c_str(), pw.c_str());
+  Serial.printf("Verbinde mit %s", ssid.c_str());
+  setMessage("WLAN", 0x7CC4FF, 1000000);
+  uint32_t t0 = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - t0 < 30000) {
+    clearFb(); drawScroll(); show(); delay(20);
+    if (millis() % 1000 < 20) Serial.print('.');
+  }
+  Serial.println();
+  if (WiFi.status() != WL_CONNECTED) return false;
+  msgPasses = 0;
+  Serial.printf("Verbunden, IP %s\n", WiFi.localIP().toString().c_str());
+  return true;
+}
+
+// ---------- Webserver ----------
+String page(const char *tpl) {
+  String s(tpl);
+  s.replace("%ID%", devId); s.replace("%VER%", FW_VERSION);
+  return s;
+}
+String jsonEsc(const String &in) {
+  String o; for (char c : in) { if (c == '"' || c == '\\') o += '\\'; if ((uint8_t)c >= 0x20) o += c; } return o;
+}
+
+void setupRoutes() {
+  server.on("/style.css", [] { server.sendHeader("Cache-Control", "max-age=86400"); server.send(200, "text/css", CSS); });
+
+  server.on("/", [] {
+    if (setupMode) server.send(200, "text/html", page(SETUP_HTML));
+    else server.send(200, "text/html", page(MAIN_HTML));
+  });
+
+  // --- Einrichtung ---
+  server.on("/api/scan", [] {
+    int n = WiFi.scanNetworks();
+    String j = "[";
+    for (int i = 0; i < n; i++) {
+      if (WiFi.SSID(i).isEmpty()) continue;
+      if (j.length() > 1) j += ',';
+      j += "{\"s\":\"" + jsonEsc(WiFi.SSID(i)) + "\",\"r\":" + WiFi.RSSI(i) +
+           ",\"o\":" + (WiFi.encryptionType(i) == WIFI_AUTH_OPEN ? "true" : "false") + "}";
+    }
+    j += "]";
+    WiFi.scanDelete();
+    server.send(200, "application/json", j);
+  });
+  server.on("/save", HTTP_POST, [] {
+    String ssid = server.arg("ssid"), pw = server.arg("pw");
+    prefs.begin("wifi", false); prefs.putString("ssid", ssid); prefs.putString("pw", pw); prefs.end();
+    String s(SAVED_HTML); s.replace("%SSID%", ssid);
+    server.send(200, "text/html", s);
+    delay(1500); ESP.restart();
+  });
+
+  // --- Betrieb ---
+  server.on("/api/frame", [] {
+    static char hex[W * H * 6 + 1];
+    char *p = hex;
+    for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) { sprintf(p, "%06X", (unsigned)(fb[y][x] & 0xFFFFFF)); p += 6; }
+    server.send(200, "text/plain", hex);
+  });
+  server.on("/api/info", [] {
+    String j = "{\"ssid\":\"" + jsonEsc(WiFi.SSID()) + "\",\"rssi\":" + WiFi.RSSI() +
+               ",\"ip\":\"" + WiFi.localIP().toString() + "\",\"ver\":\"" FW_VERSION "\",\"b\":" + brightness +
+               ",\"t\":\"" + jsonEsc(myText) + "\",\"tc\":\"" + hex6(myColor) + "\",\"tr\":" + (myRepeat ? "true" : "false") +
+               ",\"cc\":\"" + hex6(clockColor) + "\"}";
+    server.send(200, "application/json", j);
+  });
+  server.on("/api/set", HTTP_POST, [] {
+    prefs.begin("cfg", false);
+    if (server.hasArg("b")) { brightness = constrain(server.arg("b").toInt(), 5, 100); prefs.putInt("b", brightness); }
+    if (server.hasArg("cc")) { clockColor = parseHex(server.arg("cc"), clockColor); prefs.putUInt("cc", clockColor); }
+    prefs.end();
+    server.send(200, "text/plain", "ok");
+  });
+  // Eigener Text: t = Text (leer = löschen), c = Farbe RRGGBB, r = 1 immer wieder / 0 nur einmal
+  server.on("/api/text", HTTP_POST, [] {
+    String t = server.arg("t"); t.trim();
+    if (t.length() > 150) t = t.substring(0, 150);
+    uint32_t c = parseHex(server.arg("c"), myColor);
+    bool r = server.arg("r") != "0";
+    if (r || t.isEmpty()) {            // dauerhaften Text speichern bzw. löschen
+      myText = t; myColor = c; myRepeat = true;
+      prefs.begin("cfg", false); prefs.putString("t", myText); prefs.putUInt("tc", myColor); prefs.putBool("tr", true); prefs.end();
+    }
+    if (t.length()) setMessage(t, c, 1); else msgPasses = 0;
+    clockSince = millis();
+    server.send(200, "text/plain", "ok");
+  });
+  // Kurz-Nachricht von außen (z. B. später Home Assistant), läuft 2x durch, ändert den gespeicherten Text nicht
+  server.on("/api/msg", HTTP_POST, [] {
+    String t = server.arg("t");
+    if (t.length()) setMessage(t, parseHex(server.arg("c"), 0xFFB02E), 2);
+    server.send(200, "text/plain", "ok");
+  });
+  server.on("/api/reset", HTTP_POST, [] {
+    server.send(200, "text/plain", "ok");
+    prefs.begin("wifi", false); prefs.clear(); prefs.end();
+    delay(500); ESP.restart();
+  });
+
+  // Alles andere: im Einrichtungsmodus zur Einrichtungsseite umleiten (Captive Portal)
+  server.onNotFound([] {
+    if (setupMode) {
+      server.sendHeader("Location", "http://" + WiFi.softAPIP().toString() + "/");
+      server.send(302, "text/plain", "");
+    } else server.send(404, "text/plain", "Nicht gefunden");
+  });
+}
+
+// ---------- BOOT-Taste ----------
+void checkResetButton() {
+  static uint32_t down = 0;
+  if (digitalRead(PIN_BOOT) == LOW) {
+    if (!down) down = millis();
+    if (millis() - down > 5000) {
+      Serial.println("WLAN-Daten gelöscht");
+      prefs.begin("wifi", false); prefs.clear(); prefs.end();
+      delay(200); ESP.restart();
+    }
+  } else down = 0;
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(PIN_BOOT, INPUT_PULLUP);
+  strip.begin(); clearFb(); show();
+
+  uint64_t mac = ESP.getEfuseMac();
+  char id[5]; snprintf(id, sizeof(id), "%04X", (unsigned)((mac >> 32) & 0xFFFF));
+  devId = id;
+  apSsid = "Pixel-Uhr-" + devId;
+  String low = devId; low.toLowerCase();
+  apPass = "pixel-" + low;
+
+  prefs.begin("cfg", true); brightness = prefs.getInt("b", 40); prefs.end();
+  loadText();
+  Serial.printf("\nPixel-Uhr %s, Gerät %s\n", FW_VERSION, devId.c_str());
+
+  if (!connectHome()) startSetupMode();
+  else {
+    configTzTime("CET-1CEST,M3.5.0,M10.5.0/3", "de.pool.ntp.org", "pool.ntp.org");
+    if (MDNS.begin("pixeluhr")) MDNS.addService("http", "tcp", 80);
+  }
+  setupRoutes();
+  server.begin();
+}
+
+void loop() {
+  if (setupMode) dns.processNextRequest();
+  server.handleClient();
+  checkResetButton();
+
+  // WLAN weg? Nach 60 s wieder Einrichtungs-WLAN aufmachen
+  static uint32_t lost = 0;
+  if (!setupMode) {
+    if (WiFi.status() != WL_CONNECTED) { if (!lost) lost = millis(); if (millis() - lost > 60000) ESP.restart(); }
+    else lost = 0;
+  } else if (hasCreds && millis() > 300000 && WiFi.softAPgetStationNum() == 0) {
+    ESP.restart();   // z. B. Router war kurz aus: alle 5 min neu versuchen, solange niemand einrichtet
+  }
+
+  static uint32_t lastFrame = 0;
+  if (millis() - lastFrame >= 20) {
+    lastFrame = millis();
+    clearFb();
+    if (msgPasses > 0) { drawScroll(); clockSince = millis(); }
+    else {
+      drawClock();
+      // Gespeicherter Text kommt alle CLOCK_SECONDS wieder (nicht im Einrichtungsmodus)
+      if (!setupMode && myRepeat && myText.length() && millis() - clockSince > CLOCK_SECONDS * 1000UL)
+        setMessage(myText, myColor, 1);
+    }
+    show();
+  }
+}

@@ -1,0 +1,94 @@
+// Webseiten der Uhr. Liegen im Flash des ESP32, kein Internet nötig.
+#pragma once
+
+static const char CSS[] = R"CSS(
+*{box-sizing:border-box}body{margin:0;background:#111214;color:#F2F2F0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:440px;margin:0 auto;padding:32px 20px 40px;display:flex;flex-direction:column;gap:16px}
+h1{margin:0;font-size:28px;line-height:1.2}p{margin:0}.muted{color:#A9AAB2;font-size:14px}
+.card{background:#1a1b1f;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}
+button,.btn{height:52px;border:0;border-radius:14px;background:#FFB02E;color:#1a1200;font-size:16px;font-weight:600;cursor:pointer;width:100%}
+button.sec{background:#25262b;color:#F2F2F0}
+input[type=text],input[type=password]{height:50px;border-radius:12px;border:1px solid #2c2d33;background:#111214;color:#F2F2F0;font-size:16px;padding:0 14px;width:100%}
+input[type=range]{width:100%;accent-color:#FFB02E}
+.net{display:flex;justify-content:space-between;align-items:center;height:52px;padding:0 14px;border-radius:12px;background:#111214;border:2px solid transparent;color:#F2F2F0;font-size:16px;width:100%;cursor:pointer}
+.net.sel{border-color:#FFB02E}
+.row{display:flex;align-items:center;gap:12px;min-height:52px}.row span{flex:1}
+.sw{appearance:none;width:50px;height:30px;border-radius:15px;background:#3a3b42;position:relative;cursor:pointer;flex:none}
+.sw:checked{background:#FFB02E}.sw:after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:12px;background:#fff;transition:left .15s}
+.sw:checked:after{left:23px}.sw:disabled{opacity:.35}
+canvas{width:100%;background:#050506;border-radius:12px;border:6px solid #1d1e22;image-rendering:pixelated}
+.dots{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.dot{width:40px;height:40px;border-radius:20px;border:3px solid #111214;cursor:pointer;padding:0;flex:none}.dot.sel{border-color:#fff}
+.pick{position:relative;width:40px;height:40px;border-radius:20px;background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red);border:3px solid #111214;overflow:hidden;flex:none}.pick.sel{border-color:#fff}
+.pick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;border:0;padding:0}
+.two{display:flex;gap:10px}.two button{flex:1}
+)CSS";
+
+static const char SETUP_HTML[] = R"HTML(<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pixel-Uhr einrichten</title><link rel="stylesheet" href="/style.css"></head><body><main>
+<p class="muted" style="color:#FFB02E;font-weight:600">EINRICHTUNG</p>
+<h1>Pixel-Uhr gefunden</h1>
+<p class="muted">Wähle euer WLAN, damit die Uhr ins Internet kommt.</p>
+<div class="card" id="nets"><p class="muted">Suche WLANs …</p></div>
+<button class="sec" onclick="scan()">Nochmal suchen</button>
+<form class="card" method="post" action="/save" onsubmit="return chk()">
+<label for="ssid" class="muted">WLAN-Name</label><input type="text" id="ssid" name="ssid" required>
+<label for="pw" class="muted">Passwort</label><input type="password" id="pw" name="pw">
+<button type="submit">Verbinden</button></form>
+<p class="muted">Gerät %ID% · Version %VER%</p>
+</main><script>
+function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function scan(){document.getElementById('nets').innerHTML='<p class="muted">Suche WLANs …</p>';
+fetch('/api/scan').then(r=>r.json()).then(l=>{let h='';l.forEach(n=>{h+='<button type="button" class="net" data-s="'+esc(n.s)+'"><span>'+esc(n.s)+'</span><span class="muted">'+(n.r>-60?'stark':n.r>-75?'mittel':'schwach')+(n.o?'':' · 🔒')+'</span></button>'});
+document.getElementById('nets').innerHTML=h||'<p class="muted">Kein WLAN gefunden.</p>';
+document.querySelectorAll('.net').forEach(b=>b.onclick=()=>{document.querySelectorAll('.net').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');document.getElementById('ssid').value=b.dataset.s;document.getElementById('pw').focus()})})}
+function chk(){return document.getElementById('ssid').value.length>0}
+scan();
+</script></body></html>)HTML";
+
+static const char SAVED_HTML[] = R"HTML(<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gespeichert</title><link rel="stystatic const char MAIN_HTML[] = R"HTML(<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pixel-Uhr</title><link rel="stylesheet" href="/style.css"></head><body><main>
+<div style="display:flex;justify-content:space-between;align-items:center"><h1>Pixel-Uhr</h1><span id="on" class="muted" style="color:#4ade80">● online</span></div>
+<canvas id="m" width="320" height="80"></canvas>
+<p class="muted" style="text-align:center;margin-top:-8px">Live-Vorschau: genau das zeigt die Uhr</p>
+<div class="card">
+<label for="txt" style="font-weight:600">Dein Text</label>
+<input type="text" id="txt" maxlength="150" placeholder="z. B. Willkommen zu Hause!">
+<div class="dots" id="tcol"></div>
+<div class="two"><button class="sec" onclick="sendText(0)">Einmal zeigen</button><button onclick="sendText(1)">Immer wieder zeigen</button></div>
+<p class="muted" id="cur"></p>
+<button class="sec" id="del" onclick="txt.value='';sendText(1)" style="display:none">Text entfernen</button>
+</div>
+<div class="card">
+<p style="font-weight:600">Farbe der Uhrzeit</p>
+<div class="dots" id="ccol"></div>
+</div>
+<div class="card"><label for="b" style="display:flex;justify-content:space-between;font-weight:600">Helligkeit <span class="muted" id="bv"></span></label>
+<input type="range" id="b" min="5" max="100" oninput="bv.textContent=this.value+' %'" onchange="post('/api/set','b='+this.value)"></div>
+<div class="card"><p class="muted" id="info"></p>
+<button class="sec" onclick="if(confirm('WLAN-Daten löschen und neu einrichten?'))post('/api/reset','')">WLAN neu einrichten</button></div>
+</main><script>
+const C=['FFB02E','F2F2F0','FF5A5A','FF7EB6','B57BFF','7CC4FF','4ADE80','FFE14D'];
+function post(u,b){return fetch(u,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:b})}
+function palette(el,cur,onpick){
+ el.innerHTML=C.map(c=>'<button type="button" class="dot" aria-label="Farbe #'+c+'" style="background:#'+c+'" data-c="'+c+'"></button>').join('')+
+ '<label class="pick" title="Eigene Farbe"><input type="color" aria-label="Eigene Farbe"></label>';
+ const pk=el.querySelector('.pick'),inp=pk.querySelector('input');
+ const mark=c=>{let hit=false;el.querySelectorAll('.dot').forEach(d=>{const s=d.dataset.c==c;d.classList.toggle('sel',s);hit=hit||s});pk.classList.toggle('sel',!hit);if(!hit)pk.style.background='#'+c;inp.value='#'+c.toLowerCase()};
+ el.querySelectorAll('.dot').forEach(d=>d.onclick=()=>{mark(d.dataset.c);onpick(d.dataset.c)});
+ inp.oninput=()=>{const c=inp.value.slice(1).toUpperCase();mark(c);onpick(c)};
+ mark(cur);return mark}
+let tc='FFB02E',saved='';
+const markT=palette(tcol,tc,c=>tc=c);
+const markC=palette(ccol,'F2F2F0',c=>post('/api/set','cc='+c));
+function showCur(){cur.textContent=saved?'Läuft immer wieder: „'+saved+'“':'Kein Text gespeichert, die Uhr zeigt nur die Uhrzeit.';del.style.display=saved?'':'none'}
+function sendText(r){const t=txt.value.trim();if(!t&&!r)return;
+ post('/api/text','t='+encodeURIComponent(t)+'&c='+tc+'&r='+r).then(()=>{if(r){saved=t}showCur()})}
+const g=m.getContext('2d');
+function draw(h){g.fillStyle='#050506';g.fillRect(0,0,320,80);for(let i=0;i<256;i++){const x=i%32,y=i>>5,c=h.substr(i*6,6);
+g.fillStyle=c=='000000'?'#1a1b1f':'#'+c;g.beginPath();g.arc(x*10+5,y*10+5,4,0,7);g.fill()}}
+function poll(){fetch('/api/frame').then(r=>r.text()).then(h=>{draw(h);on.style.opacity=1;setTimeout(poll,150)}).catch(()=>{on.style.opacity=.3;setTimeout(poll,1000)})}
+fetch('/api/info').then(r=>r.json()).then(i=>{b.value=i.b;bv.textContent=i.b+' %';saved=i.t;txt.value=i.t;tc=i.tc;markT(i.tc);markC(i.cc);showCur();
+ info.textContent='WLAN „'+i.ssid+'“ · Signal '+i.rssi+' dBm · IP '+i.ip+' · Version '+i.ver});
+poll();
+</script></body></html>)HTML";
