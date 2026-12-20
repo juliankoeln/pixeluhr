@@ -72,6 +72,16 @@ static const char MAIN_HTML[] = R"HTML(<!doctype html><html lang="de"><head><met
 </div>
 <div class="card"><label for="b" style="display:flex;justify-content:space-between;font-weight:600">Helligkeit <span class="muted" id="bv"></span></label>
 <input type="range" id="b" min="5" max="100" oninput="bv.textContent=this.value+' %'" onchange="post('/api/set','b='+this.value)"></div>
+<div class="card">
+<label class="row"><span style="font-weight:600">Automatische Updates<br><span class="muted" style="font-weight:400">sucht nachts um 3 Uhr nach einer neuen Version</span></span><input type="checkbox" class="sw" id="au" onchange="post('/api/update/auto','on='+(this.checked?1:0))"></label>
+<button class="sec" onclick="chk()">Jetzt nach Updates suchen</button>
+<p class="muted" id="os"></p>
+<details><summary class="muted" style="cursor:pointer">Update-Datei selbst einspielen</summary>
+<div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+<input type="file" id="uf" accept=".bin">
+<button class="sec" onclick="upl()">Datei einspielen</button>
+<p class="muted">Nimm die Datei pixeluhr-update.bin. Die Uhr startet danach neu, deine Einstellungen bleiben.</p></div></details>
+</div>
 <div class="card"><p class="muted" id="info"></p>
 <button class="sec" onclick="if(confirm('WLAN-Daten löschen und neu einrichten?'))post('/api/reset','')">WLAN neu einrichten</button></div>
 </main><script>
@@ -95,7 +105,12 @@ const g=m.getContext('2d');
 function draw(h){g.fillStyle='#050506';g.fillRect(0,0,320,80);for(let i=0;i<256;i++){const x=i%32,y=i>>5,c=h.substr(i*6,6);
 g.fillStyle=c=='000000'?'#1a1b1f':'#'+c;g.beginPath();g.arc(x*10+5,y*10+5,4,0,7);g.fill()}}
 function poll(){fetch('/api/frame').then(r=>r.text()).then(h=>{draw(h);on.style.opacity=1;setTimeout(poll,150)}).catch(()=>{on.style.opacity=.3;setTimeout(poll,1000)})}
-fetch('/api/info').then(r=>r.json()).then(i=>{b.value=i.b;bv.textContent=i.b+' %';saved=i.t;txt.value=i.t;tc=i.tc;markT(i.tc);markC(i.cc);showCur();
+function stat(){fetch('/api/info').then(r=>r.json()).then(i=>{os.textContent=i.os;if(i.os.startsWith('Suche'))setTimeout(stat,2000)}).catch(()=>{os.textContent='Uhr startet neu …';setTimeout(stat,3000)})}
+function chk(){os.textContent='Suche …';post('/api/update/check','').then(()=>setTimeout(stat,2000))}
+function upl(){const f=uf.files[0];if(!f){os.textContent='Bitte zuerst eine Datei wählen.';return}
+ const d=new FormData();d.append('f',f,f.name);os.textContent='Wird eingespielt, nicht ausschalten …';
+ fetch('/update',{method:'POST',body:d}).then(r=>r.text()).then(t=>{os.textContent=t=='ok'?'Fertig, die Uhr startet neu.':t}).catch(()=>{os.textContent='Fehler beim Hochladen.'})}
+fetch('/api/info').then(r=>r.json()).then(i=>{au.checked=i.au;os.textContent=i.os;b.value=i.b;bv.textContent=i.b+' %';saved=i.t;txt.value=i.t;tc=i.tc;markT(i.tc);markC(i.cc);showCur();
  info.textContent='WLAN „'+i.ssid+'“ · Signal '+i.rssi+' dBm · IP '+i.ip+' · Version '+i.ver});
 poll();
 </script></body></html>)HTML";

@@ -15,7 +15,9 @@
 #include "font.h"
 #include "web.h"
 
-#define FW_VERSION   "0.2.0"
+#ifndef FW_VERSION
+#define FW_VERSION   "0.0.0-dev"   // echte Nummer setzt GitHub beim Release
+#endif
 #define PIN_MATRIX   32      // Datenleitung zur Matrix (wie AWTRIX)
 #define PIN_BOOT     0       // BOOT-Taste: 5 s halten = WLAN löschen
 #define W 32
@@ -151,6 +153,8 @@ uint32_t parseHex(const String &s, uint32_t def) {
   return strtoul(h.c_str(), nullptr, 16);
 }
 
+#include "ota.h"
+
 // ---------- WLAN ----------
 void startSetupMode() {
   setupMode = true;
@@ -237,7 +241,8 @@ void setupRoutes() {
     String j = "{\"ssid\":\"" + jsonEsc(WiFi.SSID()) + "\",\"rssi\":" + WiFi.RSSI() +
                ",\"ip\":\"" + WiFi.localIP().toString() + "\",\"ver\":\"" FW_VERSION "\",\"b\":" + brightness +
                ",\"t\":\"" + jsonEsc(myText) + "\",\"tc\":\"" + hex6(myColor) + "\",\"tr\":" + (myRepeat ? "true" : "false") +
-               ",\"cc\":\"" + hex6(clockColor) + "\"}";
+               ",\"cc\":\"" + hex6(clockColor) + "\",\"au\":" + (autoUpdate ? "true" : "false") +
+               ",\"os\":\"" + jsonEsc(otaStatus) + "\"}";
     server.send(200, "application/json", j);
   });
   server.on("/api/set", HTTP_POST, [] {
@@ -273,6 +278,8 @@ void setupRoutes() {
     delay(500); ESP.restart();
   });
 
+  setupOtaRoutes();
+
   // Alles andere: im Einrichtungsmodus zur Einrichtungsseite umleiten (Captive Portal)
   server.onNotFound([] {
     if (setupMode) {
@@ -297,17 +304,18 @@ void checkResetButton() {
 
 void setup() {
   Serial.begin(115200);
+  bootGuard();
   pinMode(PIN_BOOT, INPUT_PULLUP);
   strip.begin(); clearFb(); show();
 
   uint64_t mac = ESP.getEfuseMac();
   char id[5]; snprintf(id, sizeof(id), "%04X", (unsigned)((mac >> 32) & 0xFFFF));
   devId = id;
+  devId.toLowerCase();               // Name und Passwort gleich geschrieben: Pixel-Uhr-800b / pixel-800b
   apSsid = "Pixel-Uhr-" + devId;
-  String low = devId; low.toLowerCase();
-  apPass = "pixel-" + low;
+  apPass = "pixel-" + devId;
 
-  prefs.begin("cfg", true); brightness = prefs.getInt("b", 40); prefs.end();
+  prefs.begin("cfg", true); brightness = prefs.getInt("b", 40); autoUpdate = prefs.getBool("au", true); prefs.end();
   loadText();
   Serial.printf("\nPixel-Uhr %s, Gerät %s\n", FW_VERSION, devId.c_str());
 
@@ -324,6 +332,8 @@ void loop() {
   if (setupMode) dns.processNextRequest();
   server.handleClient();
   checkResetButton();
+  bootOk();
+  if (!setupMode) otaLoop((uint8_t)(ESP.getEfuseMac() >> 40) % 60);   // jede Uhr fragt zu einer anderen Minute
 
   // WLAN weg? Nach 60 s wieder Einrichtungs-WLAN aufmachen
   static uint32_t lost = 0;

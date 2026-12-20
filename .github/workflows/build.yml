@@ -1,7 +1,15 @@
 name: Firmware bauen
+# Bei jedem Hochladen: bauen und als "Artifact" ablegen (Version 0.0.0-dev, zum Testen).
+# Bei einem veröffentlichten Release (Tag z. B. v0.3.0): mit dieser Versionsnummer bauen und
+# die Dateien an das Release hängen. Dort holen sich die Uhren nachts ihr Update.
 on:
   push:
+    branches: [main]
+  release:
+    types: [published]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -10,6 +18,22 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Versionsnummer bestimmen
+        env:
+          EVENT: ${{ github.event_name }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if [ "$EVENT" = "release" ]; then
+            V="${TAG#v}"
+            if ! echo "$V" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+              echo "Tag muss so aussehen: v0.3.0 (war: $TAG)"; exit 1
+            fi
+          else
+            V="0.0.0-dev"
+          fi
+          echo "V=$V" >> "$GITHUB_ENV"
+          echo 'PLATFORMIO_BUILD_FLAGS=-DFW_VERSION=\"'"$V"'\"' >> "$GITHUB_ENV"
+          echo "Baue Version $V"
       - run: pip install platformio esptool
       - run: pio run
       - name: Eine Datei zum Flashen erzeugen (ab Adresse 0x0)
@@ -20,9 +44,20 @@ jobs:
             --flash_mode dio --flash_size 4MB \
             0x1000 $B/bootloader.bin 0x8000 $B/partitions.bin 0xe000 $BOOTAPP 0x10000 $B/firmware.bin
           cp $B/firmware.bin pixeluhr-update.bin
+          MD5=$(md5sum pixeluhr-update.bin | cut -d' ' -f1)
+          SIZE=$(stat -c%s pixeluhr-update.bin)
+          printf '{"version":"%s","md5":"%s","size":%s}\n' "$V" "$MD5" "$SIZE" > version.json
+          cat version.json
       - uses: actions/upload-artifact@v4
         with:
-          name: pixeluhr-firmware
+          name: pixeluhr-firmware-${{ env.V }}
           path: |
             pixeluhr-factory.bin
             pixeluhr-update.bin
+            version.json
+      - name: Dateien an das Release hängen
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" pixeluhr-update.bin pixeluhr-factory.bin version.json --clobber -R "$GITHUB_REPOSITORY"

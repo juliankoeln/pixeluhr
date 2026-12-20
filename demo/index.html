@@ -37,11 +37,21 @@ canvas{width:100%;background:#050506;border-radius:12px;border:6px solid #1d1e22
 </div>
 <div class="card"><label for="b" style="display:flex;justify-content:space-between;font-weight:600">Helligkeit <span class="muted" id="bv"></span></label>
 <input type="range" id="b" min="5" max="100" oninput="bv.textContent=this.value+' %'" onchange="post('/api/set','b='+this.value)"></div>
+<div class="card">
+<label class="row"><span style="font-weight:600">Automatische Updates<br><span class="muted" style="font-weight:400">sucht nachts um 3 Uhr nach einer neuen Version</span></span><input type="checkbox" class="sw" id="au" onchange="post('/api/update/auto','on='+(this.checked?1:0))"></label>
+<button class="sec" onclick="chk()">Jetzt nach Updates suchen</button>
+<p class="muted" id="os"></p>
+<details><summary class="muted" style="cursor:pointer">Update-Datei selbst einspielen</summary>
+<div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+<input type="file" id="uf" accept=".bin">
+<button class="sec" onclick="upl()">Datei einspielen</button>
+<p class="muted">Nimm die Datei pixeluhr-update.bin. Die Uhr startet danach neu, deine Einstellungen bleiben.</p></div></details>
+</div>
 <div class="card"><p class="muted" id="info"></p>
 <button class="sec" onclick="post('/api/reset','')">WLAN neu einrichten</button></div>
 </main><script>{
 const F={" ": [3, "000000000000000"], "0": [3, "111101101101111"], "1": [3, "010110010010111"], "2": [3, "111001111100111"], "3": [3, "111001111001111"], "4": [3, "101101111001001"], "5": [3, "111100111001111"], "6": [3, "111100111101111"], "7": [3, "111001001010010"], "8": [3, "111101111101111"], "9": [3, "111101111001111"], "A": [3, "010101111101101"], "B": [3, "110101110101110"], "C": [3, "011100100100011"], "D": [3, "110101101101110"], "E": [3, "111100110100111"], "F": [3, "111100110100100"], "G": [3, "011100101101011"], "H": [3, "101101111101101"], "I": [3, "111010010010111"], "J": [3, "001001001101010"], "K": [3, "101101110101101"], "L": [3, "100100100100111"], "M": [3, "101111111101101"], "N": [3, "110101101101101"], "O": [3, "010101101101010"], "P": [3, "110101110100100"], "Q": [3, "010101101110011"], "R": [3, "110101110101101"], "S": [3, "011100010001110"], "T": [3, "111010010010010"], "U": [3, "101101101101111"], "V": [3, "101101101101010"], "W": [3, "101101111111101"], "X": [3, "101101010101101"], "Y": [3, "101101010010010"], "Z": [3, "111001010100111"], ":": [1, "01010"], ".": [1, "00001"], ",": [1, "00011"], "!": [1, "11101"], "'": [1, "11000"], "?": [3, "111001011000010"], "-": [3, "000000111000000"], "+": [3, "000010111010000"], "/": [3, "001001010100100"], "%": [3, "101001010100101"], "=": [3, "000111000111000"], "(": [2, "0110101001"], ")": [2, "1001010110"], "Ä": [3, "101010101111101"], "Ö": [3, "101000111101111"], "Ü": [3, "101000101101111"], "ß": [3, "110101110101110"], "°": [2, "1111000000"]},W=32,H=8;
-const st={b:40,t:'Willkommen zu Hause!',tc:'FFB02E',cc:'F2F2F0',msg:null,x:W,passes:0,start:0,last:0,clockSince:Date.now()};
+const st={b:40,t:'Willkommen zu Hause!',tc:'FFB02E',cc:'F2F2F0',msg:null,x:W,passes:0,start:0,last:0,clockSince:Date.now(),au:true,os:''};
 const fb=new Array(W*H).fill('000000');
 const glyph=c=>{c=c.toUpperCase();return F[c]||F['?']};
 const tw=s=>{let w=0;for(const c of s)w+=glyph(c)[0]+1;return w?w-1:0};
@@ -65,10 +75,12 @@ const q=b=>Object.fromEntries(new URLSearchParams(b||''));
 const ok=v=>Promise.resolve(new Response(typeof v=='string'?v:JSON.stringify(v)));
 window.fetch=(u,o={})=>{const a=q(o.body);
  if(u=='/api/frame')return ok(frame());
- if(u=='/api/info')return ok({ssid:'Zuhause',rssi:-58,ip:'192.168.178.210',ver:'0.2.0',b:st.b,t:st.t,tc:st.tc,tr:true,cc:st.cc});
+ if(u=='/api/info')return ok({ssid:'Zuhause',rssi:-58,ip:'192.168.178.210',ver:'0.3.0',b:st.b,t:st.t,tc:st.tc,tr:true,cc:st.cc,au:st.au,os:st.os});
  if(u=='/api/set'){if(a.b)st.b=+a.b;if(a.cc)st.cc=a.cc;return ok('ok')}
  if(u=='/api/text'){const t=(a.t||'').trim();if(a.r!='0'||!t){st.t=t;st.tc=a.c}
   if(t)setMsg(t,a.c,1);else st.passes=0;st.clockSince=Date.now();return ok('ok')}
+ if(u=='/api/update/check'){st.os='Aktuell, keine neuere Version';return ok('ok')}
+ if(u=='/api/update/auto'){st.au=a.on!='0';return ok('ok')}
  return ok('ok')};
 }
 
@@ -93,7 +105,12 @@ const g=m.getContext('2d');
 function draw(h){g.fillStyle='#050506';g.fillRect(0,0,320,80);for(let i=0;i<256;i++){const x=i%32,y=i>>5,c=h.substr(i*6,6);
 g.fillStyle=c=='000000'?'#1a1b1f':'#'+c;g.beginPath();g.arc(x*10+5,y*10+5,4,0,7);g.fill()}}
 function poll(){fetch('/api/frame').then(r=>r.text()).then(h=>{draw(h);on.style.opacity=1;setTimeout(poll,150)}).catch(()=>{on.style.opacity=.3;setTimeout(poll,1000)})}
-fetch('/api/info').then(r=>r.json()).then(i=>{b.value=i.b;bv.textContent=i.b+' %';saved=i.t;txt.value=i.t;tc=i.tc;markT(i.tc);markC(i.cc);showCur();
+function stat(){fetch('/api/info').then(r=>r.json()).then(i=>{os.textContent=i.os;if(i.os.startsWith('Suche'))setTimeout(stat,2000)}).catch(()=>{os.textContent='Uhr startet neu …';setTimeout(stat,3000)})}
+function chk(){os.textContent='Suche …';post('/api/update/check','').then(()=>setTimeout(stat,2000))}
+function upl(){const f=uf.files[0];if(!f){os.textContent='Bitte zuerst eine Datei wählen.';return}
+ const d=new FormData();d.append('f',f,f.name);os.textContent='Wird eingespielt, nicht ausschalten …';
+ fetch('/update',{method:'POST',body:d}).then(r=>r.text()).then(t=>{os.textContent=t=='ok'?'Fertig, die Uhr startet neu.':t}).catch(()=>{os.textContent='Fehler beim Hochladen.'})}
+fetch('/api/info').then(r=>r.json()).then(i=>{au.checked=i.au;os.textContent=i.os;b.value=i.b;bv.textContent=i.b+' %';saved=i.t;txt.value=i.t;tc=i.tc;markT(i.tc);markC(i.cc);showCur();
  info.textContent='WLAN „'+i.ssid+'“ · Signal '+i.rssi+' dBm · IP '+i.ip+' · Version '+i.ver});
 poll();
 </script></body></html>

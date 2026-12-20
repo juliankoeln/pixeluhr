@@ -1,6 +1,6 @@
 {
 const F=__FONT__,W=32,H=8;
-const st={b:40,t:'Willkommen zu Hause!',tc:'FFB02E',cc:'F2F2F0',msg:null,x:W,passes:0,start:0,last:0,clockSince:Date.now()};
+const st={b:40,t:'Willkommen zu Hause!',tc:'FFB02E',cc:'F2F2F0',msg:null,x:W,passes:0,start:0,last:0,clockSince:Date.now(),au:true,os:''};
 const fb=new Array(W*H).fill('000000');
 const glyph=c=>{c=c.toUpperCase();return F[c]||F['?']};
 const tw=s=>{let w=0;for(const c of s)w+=glyph(c)[0]+1;return w?w-1:0};
@@ -24,9 +24,11 @@ const q=b=>Object.fromEntries(new URLSearchParams(b||''));
 const ok=v=>Promise.resolve(new Response(typeof v=='string'?v:JSON.stringify(v)));
 window.fetch=(u,o={})=>{const a=q(o.body);
  if(u=='/api/frame')return ok(frame());
- if(u=='/api/info')return ok({ssid:'Zuhause',rssi:-58,ip:'192.168.178.210',ver:'0.2.0',b:st.b,t:st.t,tc:st.tc,tr:true,cc:st.cc});
+ if(u=='/api/info')return ok({ssid:'Zuhause',rssi:-58,ip:'192.168.178.210',ver:'0.3.0',b:st.b,t:st.t,tc:st.tc,tr:true,cc:st.cc,au:st.au,os:st.os});
  if(u=='/api/set'){if(a.b)st.b=+a.b;if(a.cc)st.cc=a.cc;return ok('ok')}
  if(u=='/api/text'){const t=(a.t||'').trim();if(a.r!='0'||!t){st.t=t;st.tc=a.c}
   if(t)setMsg(t,a.c,1);else st.passes=0;st.clockSince=Date.now();return ok('ok')}
+ if(u=='/api/update/check'){st.os='Aktuell, keine neuere Version';return ok('ok')}
+ if(u=='/api/update/auto'){st.au=a.on!='0';return ok('ok')}
  return ok('ok')};
 }
