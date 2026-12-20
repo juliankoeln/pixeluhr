@@ -46,7 +46,14 @@ scan();
 </script></body></html>)HTML";
 
 static const char SAVED_HTML[] = R"HTML(<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Gespeichert</title><link rel="stystatic const char MAIN_HTML[] = R"HTML(<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gespeichert</title><link rel="stylesheet" href="/style.css"></head><body><main>
+<h1>Gespeichert ✓</h1>
+<p>Die Uhr startet jetzt neu und verbindet sich mit „%SSID%“.</p>
+<p class="muted">Dein Handy geht von selbst zurück in euer WLAN. Danach erreichst du die Uhr unter <b>http://pixeluhr.local</b>.</p>
+<p class="muted">Klappt die Verbindung nicht, macht die Uhr nach ca. 30 Sekunden wieder ihr Einrichtungs-WLAN auf.</p>
+</main></body></html>)HTML";
+
+static const char MAIN_HTML[] = R"HTML(<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pixel-Uhr</title><link rel="stylesheet" href="/style.css"></head><body><main>
 <div style="display:flex;justify-content:space-between;align-items:center"><h1>Pixel-Uhr</h1><span id="on" class="muted" style="color:#4ade80">● online</span></div>
 <canvas id="m" width="320" height="80"></canvas>
