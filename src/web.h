@@ -133,8 +133,9 @@ function sendText(r){const t=txt.value.trim();if(!t&&!r)return;
 const g=m.getContext('2d');
 function draw(h){g.fillStyle='#050506';g.fillRect(0,0,320,80);for(let i=0;i<256;i++){const x=i%32,y=i>>5,c=h.substr(i*6,6);
 g.fillStyle=c=='000000'?'#1a1b1f':'#'+c;g.beginPath();g.arc(x*10+5,y*10+5,4,0,7);g.fill()}}
-function poll(){fetch('/api/frame').then(r=>r.text()).then(h=>{draw(h);on.style.opacity=1;setTimeout(poll,150)}).catch(()=>{on.style.opacity=.3;setTimeout(poll,1000)})}
-function game(a){return post('/api/game','a='+a).then(r=>r.json()).then(g=>{gp.textContent='Punkte: '+g.p;gh.textContent='Rekord: '+g.h}).catch(()=>{})}
+let gameOn=0;
+function poll(){if(Date.now()-gameOn<35000){setTimeout(poll,500);return}fetch('/api/frame').then(r=>r.text()).then(h=>{draw(h);on.style.opacity=1;setTimeout(poll,150)}).catch(()=>{on.style.opacity=.3;setTimeout(poll,1000)})}
+function game(a){gameOn=a=='stop'?0:Date.now();return post('/api/game','a='+a).then(r=>r.json()).then(g=>{gp.textContent='Punkte: '+g.p;gh.textContent='Rekord: '+g.h}).catch(()=>{})}
 jump.addEventListener('pointerdown',e=>{e.preventDefault();game('tap')});
 document.addEventListener('keydown',e=>{if(e.code=='Space'&&document.activeElement.tagName!='INPUT'){e.preventDefault();game('tap')}});
 function stat(){fetch('/api/info').then(r=>r.json()).then(i=>{os.textContent=i.os;if(i.os.startsWith('Suche'))setTimeout(stat,2000)}).catch(()=>{os.textContent='Uhr startet neu …';setTimeout(stat,3000)})}

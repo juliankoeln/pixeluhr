@@ -291,6 +291,7 @@ bool connectHome() {
     return false;
   }
   msgPasses = 0;
+  WiFi.setSleep(false);   // kein WLAN-Stromsparen: Tipps (z. B. im Spiel) kommen sofort an
   Serial.printf("Verbunden, IP %s\n", WiFi.localIP().toString().c_str());
   return true;
 }
