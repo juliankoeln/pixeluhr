@@ -5,7 +5,7 @@
 #define G_PLAYER_X 4          // Spalte der Figur
 #define G_GRAVITY 0.05f       // pro Bild (20 ms)
 #define G_JUMP 0.62f          // Absprung-Geschwindigkeit -> ca. 3,8 Pixel hoch, 0,5 s in der Luft
-#define G_IDLE_MS 30000UL     // nach "Ende" so lange warten, dann zurück zur Uhr
+#define G_IDLE_MS 15000UL     // ohne Tipp so lange warten, dann zurück zur Uhr
 #define G_MAX_OBS 6
 
 void pongStopFromRunner();

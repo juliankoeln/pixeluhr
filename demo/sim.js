@@ -30,9 +30,9 @@ function gScene(hit){for(let x=0;x<W;x++)px(x,7,0x2A3A1A);
  px(PX,b-2,c);px(PX+1,b-2,c);px(PX,b-1,c);px(PX+1,b-1,c);
  if(G.y>0){px(PX,b,c);px(PX+1,b,c)}else px(Math.floor(Date.now()/120)%2?PX:PX+1,b,c)}
 function gFrame(){const now=Date.now();
- if(G.s==1){gScene(false);if(Math.floor(now/500)%2)text('TIPP',14,1,'7CC4FF');if(now-G.last>30000)G.s=0}
+ if(G.s==1){gScene(false);if(Math.floor(now/500)%2)text('TIPP',14,1,'7CC4FF');if(now-G.last>15000)G.s=0}
  else if(G.s==2){gStep();gScene(false)}
- else if(G.s==3){if(now-G.since<1200)gScene(true);else{const sh=Math.floor((now-G.since-1200)/2000)%2,t=!sh?'ENDE '+G.score:(G.nh?'NEU! ':'TOP ')+G.high;text(t,(W-tw(t))>>1,1,sh?'FFE14D':'F2F2F0');if(now-G.since>30000)G.s=0}}}
+ else if(G.s==3){if(now-G.since<1200)gScene(true);else{const sh=Math.floor((now-G.since-1200)/2000)%2,t=!sh?'ENDE '+G.score:(G.nh?'NEU! ':'TOP ')+G.high;text(t,(W-tw(t))>>1,1,sh?'FFE14D':'F2F2F0');if(now-G.since>15000)G.s=0}}}
 function gTap(){G.last=Date.now();
  if(G.s==0){gReset();G.s=1}else if(G.s==1){gReset();G.s=2;G.v=JU;G.y=0.01}
  else if(G.s==2){if(G.y==0){G.v=JU;G.y=0.01}}else if(G.s==3&&Date.now()-G.since>800){gReset();G.s=2}}
@@ -51,11 +51,11 @@ function pStep(){pPads();if(P.s!=2)return;P.bx+=P.vx;P.by+=P.vy;
  if(P.vx<0&&P.bx<=1){if(pHit(0))P.bx=1;else if(P.bx<-0.5){P.sc[1]++;P.lw=1;P.s=3;P.since=Date.now()}}
  else if(P.vx>0&&P.bx>=W-2){if(pHit(1))P.bx=W-2;else if(P.bx>W-0.5){P.sc[0]++;P.lw=0;P.s=3;P.since=Date.now()}}}
 function pField(){for(let y=0;y<H;y+=2)px(W/2,y,0x202020);for(let k=0;k<3;k++){px(0,Math.round(P.pad[0])+k,0x7CC4FF);px(W-1,Math.round(P.pad[1])+k,pHuman()?0xFF7EB6:0xFFB02E)}}
-function pFrame(){const now=Date.now();if(now-P.last>60000){P.s=0;return}
+function pFrame(){const now=Date.now();if(P.dir[0]||P.dir[1])P.last=now;if(now-P.last>20000){P.s=0;return}
  if(P.s==1){pPads();pField();if(Math.floor(now/200)%2)px(Math.round(P.bx),Math.round(P.by),0xF2F2F0);if(now-P.since>1000)P.s=2}
  else if(P.s==2){pStep();pField();px(Math.round(P.bx),Math.round(P.by),0xF2F2F0)}
  else if(P.s==3){const t=P.sc[0]+':'+P.sc[1];text(t,(W-tw(t))>>1,1,P.lw?'FF7EB6':'7CC4FF');if(now-P.since>1500){if(P.sc[0]>=5||P.sc[1]>=5){P.s=4;P.since=now}else pServe(P.lw==0?1:0)}}
- else if(P.s==4){const lw=P.sc[0]>P.sc[1];let t=pHuman()?(lw?'LINKS!':'RECHTS!'):(lw?'GEWONNEN':'VERLOREN');if(Math.floor((now-P.since)/1500)%2)t=P.sc[0]+':'+P.sc[1];text(t,(W-tw(t))>>1,1,lw?'7CC4FF':'FF7EB6')}}
+ else if(P.s==4){const lw=P.sc[0]>P.sc[1];let t=pHuman()?(lw?'LINKS!':'RECHTS!'):(lw?'GEWONNEN':'VERLOREN');if(Math.floor((now-P.since)/1500)%2)t=P.sc[0]+':'+P.sc[1];text(t,(W-tw(t))>>1,1,lw?'7CC4FF':'FF7EB6');if(now-P.since>12000)P.s=0}}
 function frame(){
  fb=new Array(W*H).fill(0);const now=Date.now();
  if(G.s){gFrame();shown=fb.slice();return out6()}

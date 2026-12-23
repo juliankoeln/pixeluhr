@@ -5,7 +5,7 @@
 #define P_PAD 3               // Schlägerhöhe
 #define P_WIN 5               // gespielt wird bis 5
 #define P_HUMAN_MS 15000UL    // so lange nach dem letzten Tipp gilt rechts als Mensch, sonst spielt die Uhr
-#define P_IDLE_MS 60000UL     // ohne Eingabe zurück zur Uhr
+#define P_IDLE_MS 20000UL     // ohne Eingabe zurück zur Uhr (auch nach Spielende)
 
 enum PState : uint8_t { P_OFF, P_SERVE, P_PLAY, P_POINT, P_OVER };
 PState pState = P_OFF;
@@ -81,6 +81,7 @@ void pongDrawField() {
 
 void pongFrame() {
   uint32_t now = millis();
+  if (pDir[0] || pDir[1]) pLastInput = now;   // Knopf wird gerade gehalten
   if (now - pLastInput > P_IDLE_MS) { pState = P_OFF; return; }
   switch (pState) {
     case P_SERVE:
@@ -107,6 +108,7 @@ void pongFrame() {
       String s = pongRightIsHuman() ? (leftWon ? "LINKS!" : "RECHTS!") : (leftWon ? "GEWONNEN" : "VERLOREN");
       if ((now - pSince) / 1500 % 2) s = String(pScore[0]) + ":" + String(pScore[1]);
       drawStr(s, (W - strWidth(s)) / 2, 1, leftWon ? 0x7CC4FF : 0xFF7EB6);
+      if (now - pSince > 12000) pState = P_OFF;   // nach dem Ergebnis von selbst zurück zur Uhr
       break;
     }
     default: break;
