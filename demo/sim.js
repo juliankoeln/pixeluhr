@@ -95,7 +95,7 @@ window.fetch=(u,o={})=>{const a=q(o.body);
  if(u=='/api/text'){const t=(a.t||'').trim();if(a.r!='0'||!t){st.t=t;st.tc=a.c}
   if(t)setMsg(t,a.c,1);else st.passes=0;st.clockSince=Date.now();return ok('ok')}
  if(u=='/api/pong'){const p=a.p=='2'?1:0;P.last=Date.now();if(p==1)P.hr=Date.now();
-  if(a.a=='stop')P.s=0;else if(a.a=='start'){G.s=0;pStart()}else if(a.a=='dir'){if(!P.s){G.s=0;pStart()}if(P.s==4&&a.d!='0')pStart();P.dir[p]=Math.max(-1,Math.min(1,+a.d))}
+  if(a.a=='stop')P.s=0;else if(a.a=='start'){G.s=0;pStart()}else if(a.a=='dir'){if(!P.s){G.s=0;pStart()}if(P.s==4&&a.d!='0')pStart();P.pad[p]=Math.max(0,Math.min(H-3,P.pad[p]+Math.max(-1,Math.min(1,+a.d))));P.dir[p]=0;P.last=Date.now()}
   return ok({s:P.s,l:P.sc[0],r:P.sc[1]})}
  if(u=='/api/game'){if(a.a=='stop')G.s=0;else{P.s=0;gTap()}return ok({s:G.s,p:G.score,h:G.high})}
  if(u=='/api/update/check'){st.os='Aktuell, keine neuere Version';return ok('ok')}

@@ -166,11 +166,15 @@ function side(n){ps=n;pl.style.outline=n==1?'2px solid #FFB02E':'';pr.style.outl
 side(/[?&]p=2/.test(location.search)?2:1);
 if(/[?&]p=2/.test(location.search))setTimeout(()=>pu.scrollIntoView({block:'center'}),300);
 function pong(b){gameOn=Date.now();return post('/api/pong',b).then(r=>r.json()).then(g=>{pst.textContent='Stand '+g.l+':'+g.r}).catch(()=>{})}
+let pHold=0,pBusy=0,pTimer=0;
+function pStep(){if(!pHold||pBusy)return;pBusy=1;pong('a=dir&p='+ps+'&d='+pHold).finally(()=>pBusy=0)}
+function pPress(d){if(pHold==d)return;pHold=d;clearInterval(pTimer);pStep();pTimer=setInterval(pStep,70)}
+function pRelease(){pHold=0;clearInterval(pTimer)}
 [[pu,-1],[pd,1]].forEach(([el,d])=>{
- el.addEventListener('pointerdown',e=>{e.preventDefault();pong('a=dir&p='+ps+'&d='+d)});
- ['pointerup','pointercancel','pointerleave'].forEach(ev=>el.addEventListener(ev,()=>pong('a=dir&p='+ps+'&d=0')))});
-document.addEventListener('keydown',e=>{if(e.repeat||document.activeElement.tagName=='INPUT')return;if(e.code=='ArrowUp'){e.preventDefault();pong('a=dir&p='+ps+'&d=-1')}if(e.code=='ArrowDown'){e.preventDefault();pong('a=dir&p='+ps+'&d=1')}});
-document.addEventListener('keyup',e=>{if(e.code=='ArrowUp'||e.code=='ArrowDown')pong('a=dir&p='+ps+'&d=0')});
+ el.addEventListener('pointerdown',e=>{e.preventDefault();pPress(d)});
+ ['pointerup','pointercancel','pointerleave'].forEach(ev=>el.addEventListener(ev,pRelease))});
+document.addEventListener('keydown',e=>{if(e.repeat||document.activeElement.tagName=='INPUT')return;if(e.code=='ArrowUp'){e.preventDefault();pPress(-1)}if(e.code=='ArrowDown'){e.preventDefault();pPress(1)}});
+document.addEventListener('keyup',e=>{if(e.code=='ArrowUp'||e.code=='ArrowDown')pRelease()});
 function stat(){fetch('/api/info').then(r=>r.json()).then(i=>{os.textContent=i.os;if(i.os.startsWith('Suche'))setTimeout(stat,2000)}).catch(()=>{os.textContent='Uhr startet neu …';setTimeout(stat,3000)})}
 function chk(){os.textContent='Suche …';post('/api/update/check','').then(()=>setTimeout(stat,2000))}
 function upl(){const f=uf.files[0];if(!f){os.textContent='Bitte zuerst eine Datei wählen.';return}

@@ -185,7 +185,7 @@ window.fetch=(u,o={})=>{const a=q(o.body);
  if(u=='/api/text'){const t=(a.t||'').trim();if(a.r!='0'||!t){st.t=t;st.tc=a.c}
   if(t)setMsg(t,a.c,1);else st.passes=0;st.clockSince=Date.now();return ok('ok')}
  if(u=='/api/pong'){const p=a.p=='2'?1:0;P.last=Date.now();if(p==1)P.hr=Date.now();
-  if(a.a=='stop')P.s=0;else if(a.a=='start'){G.s=0;pStart()}else if(a.a=='dir'){if(!P.s){G.s=0;pStart()}if(P.s==4&&a.d!='0')pStart();P.dir[p]=Math.max(-1,Math.min(1,+a.d))}
+  if(a.a=='stop')P.s=0;else if(a.a=='start'){G.s=0;pStart()}else if(a.a=='dir'){if(!P.s){G.s=0;pStart()}if(P.s==4&&a.d!='0')pStart();P.pad[p]=Math.max(0,Math.min(H-3,P.pad[p]+Math.max(-1,Math.min(1,+a.d))));P.dir[p]=0;P.last=Date.now()}
   return ok({s:P.s,l:P.sc[0],r:P.sc[1]})}
  if(u=='/api/game'){if(a.a=='stop')G.s=0;else{P.s=0;gTap()}return ok({s:G.s,p:G.score,h:G.high})}
  if(u=='/api/update/check'){st.os='Aktuell, keine neuere Version';return ok('ok')}
@@ -228,11 +228,15 @@ function side(n){ps=n;pl.style.outline=n==1?'2px solid #FFB02E':'';pr.style.outl
 side(/[?&]p=2/.test(location.search)?2:1);
 if(/[?&]p=2/.test(location.search))setTimeout(()=>pu.scrollIntoView({block:'center'}),300);
 function pong(b){gameOn=Date.now();return post('/api/pong',b).then(r=>r.json()).then(g=>{pst.textContent='Stand '+g.l+':'+g.r}).catch(()=>{})}
+let pHold=0,pBusy=0,pTimer=0;
+function pStep(){if(!pHold||pBusy)return;pBusy=1;pong('a=dir&p='+ps+'&d='+pHold).finally(()=>pBusy=0)}
+function pPress(d){if(pHold==d)return;pHold=d;clearInterval(pTimer);pStep();pTimer=setInterval(pStep,70)}
+function pRelease(){pHold=0;clearInterval(pTimer)}
 [[pu,-1],[pd,1]].forEach(([el,d])=>{
- el.addEventListener('pointerdown',e=>{e.preventDefault();pong('a=dir&p='+ps+'&d='+d)});
- ['pointerup','pointercancel','pointerleave'].forEach(ev=>el.addEventListener(ev,()=>pong('a=dir&p='+ps+'&d=0')))});
-document.addEventListener('keydown',e=>{if(e.repeat||document.activeElement.tagName=='INPUT')return;if(e.code=='ArrowUp'){e.preventDefault();pong('a=dir&p='+ps+'&d=-1')}if(e.code=='ArrowDown'){e.preventDefault();pong('a=dir&p='+ps+'&d=1')}});
-document.addEventListener('keyup',e=>{if(e.code=='ArrowUp'||e.code=='ArrowDown')pong('a=dir&p='+ps+'&d=0')});
+ el.addEventListener('pointerdown',e=>{e.preventDefault();pPress(d)});
+ ['pointerup','pointercancel','pointerleave'].forEach(ev=>el.addEventListener(ev,pRelease))});
+document.addEventListener('keydown',e=>{if(e.repeat||document.activeElement.tagName=='INPUT')return;if(e.code=='ArrowUp'){e.preventDefault();pPress(-1)}if(e.code=='ArrowDown'){e.preventDefault();pPress(1)}});
+document.addEventListener('keyup',e=>{if(e.code=='ArrowUp'||e.code=='ArrowDown')pRelease()});
 function stat(){fetch('/api/info').then(r=>r.json()).then(i=>{os.textContent=i.os;if(i.os.startsWith('Suche'))setTimeout(stat,2000)}).catch(()=>{os.textContent='Uhr startet neu …';setTimeout(stat,3000)})}
 function chk(){os.textContent='Suche …';post('/api/update/check','').then(()=>setTimeout(stat,2000))}
 function upl(){const f=uf.files[0];if(!f){os.textContent='Bitte zuerst eine Datei wählen.';return}

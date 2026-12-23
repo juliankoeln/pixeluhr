@@ -127,7 +127,11 @@ void setupPongRoutes() {
     else if (a == "dir") {
       if (pState == P_OFF) { gState = G_OFF; pongStart(); }
       if (pState == P_OVER && server.arg("d") != "0") pongStart();
-      pDir[p] = constrain(server.arg("d").toInt(), -1, 1);
+      // Jeder Befehl schiebt den Schläger sofort 1 Pixel (Halten = Handy schickt wiederholt).
+      // So gibt es kein Nachrutschen, wenn das Loslassen verspätet ankommt.
+      int d = constrain(server.arg("d").toInt(), -1, 1);
+      pPad[p] = constrain(pPad[p] + d, 0.0f, (float)(H - P_PAD));
+      pDir[p] = 0;
     }
     server.send(200, "application/json",
                 "{\"s\":" + String((int)pState) + ",\"l\":" + pScore[0] + ",\"r\":" + pScore[1] + "}");
