@@ -101,7 +101,7 @@ function gScene(hit){for(let x=0;x<W;x++)px(x,7,0x2A3A1A);
 function gFrame(){const now=Date.now();
  if(G.s==1){gScene(false);if(Math.floor(now/500)%2)text('TIPP',14,1,'7CC4FF');if(now-G.last>30000)G.s=0}
  else if(G.s==2){gStep();gScene(false)}
- else if(G.s==3){if(now-G.since<1200)gScene(true);else{const t=(G.nh?'REKORD ':'ENDE ')+G.score;text(t,(W-tw(t))>>1,1,G.nh?'FFE14D':'F2F2F0');if(now-G.since>30000)G.s=0}}}
+ else if(G.s==3){if(now-G.since<1200)gScene(true);else{const sh=Math.floor((now-G.since-1200)/2000)%2,t=!sh?'ENDE '+G.score:(G.nh?'NEU! ':'TOP ')+G.high;text(t,(W-tw(t))>>1,1,sh?'FFE14D':'F2F2F0');if(now-G.since>30000)G.s=0}}}
 function gTap(){G.last=Date.now();
  if(G.s==0){gReset();G.s=1}else if(G.s==1){gReset();G.s=2;G.v=JU;G.y=0.01}
  else if(G.s==2){if(G.y==0){G.v=JU;G.y=0.01}}else if(G.s==3&&Date.now()-G.since>800){gReset();G.s=2}}

@@ -104,8 +104,13 @@ void gameFrame() {
     case G_RUN: gameStep(); gameDrawScene(false); break;
     case G_OVER: {
       if (now - gStateSince < 1200) { gameDrawScene(true); break; }
-      String s = gNewHigh ? "REKORD " + String(gScore) : "ENDE " + String(gScore);
-      drawStr(s, (W - strWidth(s)) / 2, 1, gNewHigh ? 0xFFE14D : 0xF2F2F0);
+      // abwechselnd je 2 s: eigene Punkte, dann Rekord (neuer Rekord: "NEU!" in Gold)
+      bool showHigh = ((now - gStateSince - 1200) / 2000) % 2;
+      String s; uint32_t c;
+      if (!showHigh) { s = "ENDE " + String(gScore); c = 0xF2F2F0; }
+      else if (gNewHigh) { s = "NEU! " + String(gHigh); c = 0xFFE14D; }
+      else { s = "TOP " + String(gHigh); c = 0xFFE14D; }
+      drawStr(s, (W - strWidth(s)) / 2, 1, c);
       if (now - gStateSince > G_IDLE_MS) gState = G_OFF;
       break;
     }
