@@ -57,6 +57,17 @@ uint32_t clockColor = 0xF2F2F0;
 #define STATIC_SECONDS 5       // so lange steht ein kurzer Text, der ganz auf die Matrix passt
 uint32_t clockSince = 0;
 
+// Übergänge zwischen Uhr und Text (wie bei AWTRIX)
+enum Trans : uint8_t { T_NONE, T_SLIDE_UP, T_SLIDE_LEFT, T_FADE, T_WIPE, T_RANDOM };
+uint8_t transSetting = T_SLIDE_UP;
+#define TRANS_MS 450           // Dauer eines Übergangs
+#define HOLD_MS 1200           // so lange steht ein langer Text am Anfang, bevor er losläuft
+uint32_t shownFb[H][W];        // zuletzt angezeigtes Bild
+uint32_t prevFb[H][W];         // Bild vor dem Übergang
+uint32_t transStart = 0;
+uint8_t transNow = T_NONE;
+uint32_t msgHoldUntil = 0;
+
 // ---------- Zeichnen ----------
 void clearFb() { memset(fb, 0, sizeof(fb)); }
 void px(int x, int y, uint32_t c) { if (x >= 0 && x < W && y >= 0 && y < H) fb[y][x] = c; }
@@ -126,6 +137,7 @@ void drawScroll() {
     return;
   }
   drawText(msgGlyphs, msgLen, msgX, 1, msgColor);
+  if (millis() < msgHoldUntil) return;
   if (millis() - lastScroll > 45) {
     lastScroll = millis();
     if (--msgX < -tw) { msgX = W; msgPasses--; }
@@ -134,7 +146,47 @@ void drawScroll() {
 
 void setMessage(const String &t, uint32_t c, int passes) {
   msgLen = decodeUtf8(t, msgGlyphs, 160);
-  msgColor = c; msgX = W; msgPasses = passes; msgStart = millis();
+  msgColor = c; msgX = W; msgPasses = passes; msgStart = millis(); msgHoldUntil = 0;
+  // Mit Übergang: langer Text steht erst am linken Rand und läuft dann los
+  if (transSetting != T_NONE && !setupMode) { msgX = 0; msgHoldUntil = millis() + TRANS_MS + HOLD_MS; }
+}
+
+void startTransition() {
+  if (transSetting == T_NONE || setupMode) { transNow = T_NONE; return; }
+  memcpy(prevFb, shownFb, sizeof(prevFb));
+  transNow = transSetting == T_RANDOM ? random(T_SLIDE_UP, T_RANDOM) : transSetting;
+  transStart = millis();
+}
+
+uint32_t blend(uint32_t a, uint32_t b, int t256) {
+  uint32_t o = 0;
+  for (int sh = 0; sh <= 16; sh += 8) {
+    int ca = (a >> sh) & 255, cb = (b >> sh) & 255;
+    o |= (uint32_t)((ca * (256 - t256) + cb * t256) >> 8) << sh;
+  }
+  return o;
+}
+
+// Mischt das alte Bild (prevFb) und das neue (fb) je nach Fortschritt
+void applyTransition() {
+  if (transNow == T_NONE) return;
+  uint32_t el = millis() - transStart;
+  if (el >= TRANS_MS) { transNow = T_NONE; return; }
+  int t256 = el * 256 / TRANS_MS;
+  t256 = t256 < 128 ? t256 * t256 / 128 : 256 - (256 - t256) * (256 - t256) / 128;   // sanft an- und auslaufen
+  static uint32_t out[H][W];
+  for (int y = 0; y < H; y++)
+    for (int x = 0; x < W; x++) {
+      uint32_t c = 0;
+      switch (transNow) {
+        case T_SLIDE_UP: { int off = t256 * H / 256; int yy = y + off; c = yy < H ? prevFb[yy][x] : fb[yy - H][x]; break; }
+        case T_SLIDE_LEFT: { int off = t256 * W / 256; int xx = x + off; c = xx < W ? prevFb[y][xx] : fb[y][xx - W]; break; }
+        case T_FADE: c = blend(prevFb[y][x], fb[y][x], t256); break;
+        case T_WIPE: { int edge = t256 * (W + 2) / 256; c = x < edge - 1 ? fb[y][x] : x == edge - 1 ? 0x7CC4FF : prevFb[y][x]; break; }
+      }
+      out[y][x] = c;
+    }
+  memcpy(fb, out, sizeof(out));
 }
 
 void loadText() {
@@ -241,13 +293,14 @@ void setupRoutes() {
     String j = "{\"ssid\":\"" + jsonEsc(WiFi.SSID()) + "\",\"rssi\":" + WiFi.RSSI() +
                ",\"ip\":\"" + WiFi.localIP().toString() + "\",\"ver\":\"" FW_VERSION "\",\"b\":" + brightness +
                ",\"t\":\"" + jsonEsc(myText) + "\",\"tc\":\"" + hex6(myColor) + "\",\"tr\":" + (myRepeat ? "true" : "false") +
-               ",\"cc\":\"" + hex6(clockColor) + "\",\"au\":" + (autoUpdate ? "true" : "false") +
+               ",\"cc\":\"" + hex6(clockColor) + "\",\"tx\":" + transSetting + ",\"au\":" + (autoUpdate ? "true" : "false") +
                ",\"os\":\"" + jsonEsc(otaStatus) + "\"}";
     server.send(200, "application/json", j);
   });
   server.on("/api/set", HTTP_POST, [] {
     prefs.begin("cfg", false);
     if (server.hasArg("b")) { brightness = constrain(server.arg("b").toInt(), 5, 100); prefs.putInt("b", brightness); }
+    if (server.hasArg("tx")) { transSetting = constrain(server.arg("tx").toInt(), 0, (int)T_RANDOM); prefs.putUChar("tx", transSetting); }
     if (server.hasArg("cc")) { clockColor = parseHex(server.arg("cc"), clockColor); prefs.putUInt("cc", clockColor); }
     prefs.end();
     server.send(200, "text/plain", "ok");
@@ -315,7 +368,8 @@ void setup() {
   apSsid = "Pixel-Uhr-" + devId;
   apPass = "pixel-" + devId;
 
-  prefs.begin("cfg", true); brightness = prefs.getInt("b", 40); autoUpdate = prefs.getBool("au", true); prefs.end();
+  prefs.begin("cfg", true); brightness = prefs.getInt("b", 40); autoUpdate = prefs.getBool("au", true);
+  transSetting = prefs.getUChar("tx", T_SLIDE_UP); prefs.end();
   loadText();
   Serial.printf("\nPixel-Uhr %s, Gerät %s\n", FW_VERSION, devId.c_str());
 
@@ -348,13 +402,18 @@ void loop() {
   if (millis() - lastFrame >= 20) {
     lastFrame = millis();
     clearFb();
-    if (msgPasses > 0) { drawScroll(); clockSince = millis(); }
+    static bool wasMsg = false;
+    bool isMsg = msgPasses > 0;
+    if (isMsg != wasMsg) { startTransition(); wasMsg = isMsg; }
+    if (isMsg) { drawScroll(); clockSince = millis(); }
     else {
       drawClock();
       // Gespeicherter Text kommt alle CLOCK_SECONDS wieder (nicht im Einrichtungsmodus)
       if (!setupMode && myRepeat && myText.length() && millis() - clockSince > CLOCK_SECONDS * 1000UL)
         setMessage(myText, myColor, 1);
     }
+    applyTransition();
+    memcpy(shownFb, fb, sizeof(fb));
     show();
   }
 }

@@ -70,6 +70,11 @@ static const char MAIN_HTML[] = R"HTML(<!doctype html><html lang="de"><head><met
 <p style="font-weight:600">Farbe der Uhrzeit</p>
 <div class="dots" id="ccol"></div>
 </div>
+<div class="card">
+<label for="tx" style="font-weight:600">Übergang zwischen Uhr und Text</label>
+<select id="tx" onchange="post('/api/set','tx='+this.value)" style="height:50px;border-radius:12px;border:1px solid #2c2d33;background:#111214;color:#F2F2F0;font-size:16px;padding:0 12px">
+<option value="1">Nach oben schieben</option><option value="2">Nach links schieben</option><option value="3">Überblenden</option><option value="4">Wischen</option><option value="5">Zufällig</option><option value="0">Kein Übergang</option></select>
+</div>
 <div class="card"><label for="b" style="display:flex;justify-content:space-between;font-weight:600">Helligkeit <span class="muted" id="bv"></span></label>
 <input type="range" id="b" min="5" max="100" oninput="bv.textContent=this.value+' %'" onchange="post('/api/set','b='+this.value)"></div>
 <div class="card">
@@ -110,7 +115,7 @@ function chk(){os.textContent='Suche …';post('/api/update/check','').then(()=>
 function upl(){const f=uf.files[0];if(!f){os.textContent='Bitte zuerst eine Datei wählen.';return}
  const d=new FormData();d.append('f',f,f.name);os.textContent='Wird eingespielt, nicht ausschalten …';
  fetch('/update',{method:'POST',body:d}).then(r=>r.text()).then(t=>{os.textContent=t=='ok'?'Fertig, die Uhr startet neu.':t}).catch(()=>{os.textContent='Fehler beim Hochladen.'})}
-fetch('/api/info').then(r=>r.json()).then(i=>{au.checked=i.au;os.textContent=i.os;b.value=i.b;bv.textContent=i.b+' %';saved=i.t;txt.value=i.t;tc=i.tc;markT(i.tc);markC(i.cc);showCur();
+fetch('/api/info').then(r=>r.json()).then(i=>{au.checked=i.au;tx.value=i.tx;os.textContent=i.os;b.value=i.b;bv.textContent=i.b+' %';saved=i.t;txt.value=i.t;tc=i.tc;markT(i.tc);markC(i.cc);showCur();
  info.textContent='WLAN „'+i.ssid+'“ · Signal '+i.rssi+' dBm · IP '+i.ip+' · Version '+i.ver});
 poll();
 </script></body></html>)HTML";
