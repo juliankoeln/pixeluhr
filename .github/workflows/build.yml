@@ -32,6 +32,7 @@ jobs:
             V="0.0.0-dev"
           fi
           echo "V=$V" >> "$GITHUB_ENV"
+          echo "SHORT=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
           echo 'PLATFORMIO_BUILD_FLAGS=-DFW_VERSION=\"'"$V"'\"' >> "$GITHUB_ENV"
           echo "Baue Version $V"
       - run: pip install platformio esptool
@@ -50,7 +51,7 @@ jobs:
           cat version.json
       - uses: actions/upload-artifact@v4
         with:
-          name: pixeluhr-firmware-${{ env.V }}
+          name: pixeluhr-firmware-${{ env.V }}-${{ env.SHORT }}
           path: |
             pixeluhr-factory.bin
             pixeluhr-update.bin

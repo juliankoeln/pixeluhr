@@ -252,13 +252,13 @@ bool connectHome() {
   prefs.end();
   hasCreds = !ssid.isEmpty();
   if (!hasCreds) return false;
+  WiFi.setHostname(hostName.c_str());   // muss vor WiFi.mode stehen, sonst wird der Name ignoriert
   WiFi.mode(WIFI_STA);
-  WiFi.setHostname(hostName.c_str());
   WiFi.begin(ssid.c_str(), pw.c_str());
   Serial.printf("Verbinde mit %s", ssid.c_str());
   setMessage("WLAN", 0x7CC4FF, 1000000);
   uint32_t t0 = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - t0 < 30000) {
+  while (WiFi.status() != WL_CONNECTED && millis() - t0 < 45000) {
     clearFb(); drawScroll(); show(); delay(20);
     if (millis() % 1000 < 20) Serial.print('.');
   }
