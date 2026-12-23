@@ -151,7 +151,7 @@ void checkForUpdate() {
   if (installFromUrl(UPDATE_BASE "pixeluhr-update.bin", md5)) {
     markNewFirmware();
     otaStatus = "Version " + v + " installiert, starte neu";
-    delay(500); ESP.restart();
+    delay(500); WiFi.disconnect(); delay(200); ESP.restart();
   }
 }
 
@@ -172,7 +172,7 @@ void setupOtaRoutes() {
   server.on("/update", HTTP_POST, [] {
     bool ok = !Update.hasError() && Update.isFinished();
     server.send(ok ? 200 : 500, "text/plain", ok ? "ok" : String("Fehler: ") + Update.errorString());
-    if (ok) { markNewFirmware(); delay(800); ESP.restart(); }
+    if (ok) { markNewFirmware(); delay(800); WiFi.disconnect(); delay(200); ESP.restart(); }
   }, [] {
     HTTPUpload &u = server.upload();
     if (u.status == UPLOAD_FILE_START) {

@@ -298,8 +298,12 @@ bool connectHome() {
   Serial.printf("Verbinde mit %s", ssid.c_str());
   setMessage("WLAN", 0x7CC4FF, 1000000);
   uint32_t t0 = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - t0 < 45000) {
+  bool retried = false;
+  while (WiFi.status() != WL_CONNECTED && millis() - t0 < 60000) {
     clearFb(); drawScroll(); show(); delay(20);
+    // nach 20 s ohne Verbindung einmal ganz neu ansetzen (hilft, wenn der Router
+    // die Uhr nach einem schnellen Neustart, z. B. nach einem Update, noch nicht wieder annimmt)
+    if (!retried && millis() - t0 > 20000) { retried = true; WiFi.disconnect(); delay(300); WiFi.begin(ssid.c_str(), pw.c_str()); }
     if (millis() % 1000 < 20) Serial.print('.');
   }
   Serial.println();
@@ -494,8 +498,8 @@ void loop() {
   if (!setupMode) {
     if (WiFi.status() != WL_CONNECTED) { if (!lost) lost = millis(); if (millis() - lost > 60000) ESP.restart(); }
     else lost = 0;
-  } else if (hasCreds && millis() > 300000 && WiFi.softAPgetStationNum() == 0) {
-    ESP.restart();   // z. B. Router war kurz aus: alle 5 min neu versuchen, solange niemand einrichtet
+  } else if (hasCreds && millis() > 120000 && WiFi.softAPgetStationNum() == 0) {
+    ESP.restart();   // z. B. Router war kurz aus: alle 2 min neu versuchen, solange niemand einrichtet
   }
 
   static uint32_t lastFrame = 0;
