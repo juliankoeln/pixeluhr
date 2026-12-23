@@ -85,6 +85,15 @@ static const char MAIN_HTML[] = R"HTML(<!doctype html><html lang="de"><head><met
 <button class="sec" onclick="game('stop')">Spiel beenden</button>
 </div>
 <div class="card">
+<p style="font-weight:600">Spielen: Ping Pong</p>
+<p class="muted">Halte Hoch oder Runter gedrückt. Allein spielst du links gegen die Uhr. Zu zweit öffnet die zweite Person diese Seite am eigenen Handy und wählt „Rechts“. Gespielt wird bis 5.</p>
+<div class="two"><button class="sec" id="pl" onclick="side(1)">Ich spiele links</button><button class="sec" id="pr" onclick="side(2)">Ich spiele rechts</button></div>
+<div class="two"><button id="pu" style="height:100px;font-size:22px;touch-action:none;user-select:none;-webkit-user-select:none">▲ Hoch</button>
+<button id="pd" style="height:100px;font-size:22px;touch-action:none;user-select:none;-webkit-user-select:none">▼ Runter</button></div>
+<div style="display:flex;justify-content:space-between" class="muted"><span id="pst">Stand 0:0</span></div>
+<div class="two"><button class="sec" onclick="pong('a=start&p='+ps)">Neues Spiel</button><button class="sec" onclick="pong('a=stop')">Beenden</button></div>
+</div>
+<div class="card">
 <p style="font-weight:600">Farbe der Uhrzeit</p>
 <div class="dots" id="ccol"></div>
 </div>
@@ -145,6 +154,15 @@ jump.addEventListener('pointerdown',e=>{e.preventDefault();game('tap')});
 document.addEventListener('keydown',e=>{if(e.code=='Space'&&document.activeElement.tagName!='INPUT'){e.preventDefault();game('tap')}});
 function tm(v){const[h,m]=v.split(':');return h*60+ +m}
 function hm(n){return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
+let ps=1;
+function side(n){ps=n;pl.style.outline=n==1?'2px solid #FFB02E':'';pr.style.outline=n==2?'2px solid #FFB02E':''}
+side(1);
+function pong(b){gameOn=Date.now();return post('/api/pong',b).then(r=>r.json()).then(g=>{pst.textContent='Stand '+g.l+':'+g.r}).catch(()=>{})}
+[[pu,-1],[pd,1]].forEach(([el,d])=>{
+ el.addEventListener('pointerdown',e=>{e.preventDefault();pong('a=dir&p='+ps+'&d='+d)});
+ ['pointerup','pointercancel','pointerleave'].forEach(ev=>el.addEventListener(ev,()=>pong('a=dir&p='+ps+'&d=0')))});
+document.addEventListener('keydown',e=>{if(e.repeat||document.activeElement.tagName=='INPUT')return;if(e.code=='ArrowUp'){e.preventDefault();pong('a=dir&p='+ps+'&d=-1')}if(e.code=='ArrowDown'){e.preventDefault();pong('a=dir&p='+ps+'&d=1')}});
+document.addEventListener('keyup',e=>{if(e.code=='ArrowUp'||e.code=='ArrowDown')pong('a=dir&p='+ps+'&d=0')});
 function stat(){fetch('/api/info').then(r=>r.json()).then(i=>{os.textContent=i.os;if(i.os.startsWith('Suche'))setTimeout(stat,2000)}).catch(()=>{os.textContent='Uhr startet neu …';setTimeout(stat,3000)})}
 function chk(){os.textContent='Suche …';post('/api/update/check','').then(()=>setTimeout(stat,2000))}
 function upl(){const f=uf.files[0];if(!f){os.textContent='Bitte zuerst eine Datei wählen.';return}

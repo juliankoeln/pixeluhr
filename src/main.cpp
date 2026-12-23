@@ -250,6 +250,7 @@ uint32_t parseHex(const String &s, uint32_t def) {
 
 #include "ota.h"
 #include "game.h"
+#include "pong.h"
 
 // ---------- WLAN ----------
 // Warum die letzte WLAN-Verbindung scheiterte (für Matrix und Einrichtungsseite)
@@ -424,6 +425,7 @@ void setupRoutes() {
 
   setupOtaRoutes();
   setupGameRoutes();
+  setupPongRoutes();
 
   // Alles andere: im Einrichtungsmodus zur Einrichtungsseite umleiten (Captive Portal)
   server.onNotFound([] {
@@ -498,9 +500,9 @@ void loop() {
   if (millis() - lastFrame >= 20) {
     lastFrame = millis();
     clearFb();
-    forceDay = gState != G_OFF;            // beim Spielen normale Helligkeit, auch nachts
-    if (gState != G_OFF) {                 // Spiel läuft: nur das Spiel zeigen
-      gameFrame();
+    forceDay = gState != G_OFF || pState != P_OFF;   // beim Spielen normale Helligkeit, auch nachts
+    if (gState != G_OFF || pState != P_OFF) {        // Spiel läuft: nur das Spiel zeigen
+      if (gState != G_OFF) gameFrame(); else pongFrame();
       memcpy(shownFb, fb, sizeof(fb));
       show();
       return;

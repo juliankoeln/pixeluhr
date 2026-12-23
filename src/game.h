@@ -8,6 +8,7 @@
 #define G_IDLE_MS 30000UL     // nach "Ende" so lange warten, dann zurück zur Uhr
 #define G_MAX_OBS 6
 
+void pongStopFromRunner();
 enum GState : uint8_t { G_OFF, G_READY, G_RUN, G_OVER };
 GState gState = G_OFF;
 float gY = 0, gV = 0;         // Höhe über dem Boden (Pixel) und Geschwindigkeit
@@ -134,7 +135,7 @@ void setupGameRoutes() {
     String a = server.arg("a");
     if (a == "stop") gState = G_OFF;
     else if (a == "open") { if (gState == G_OFF) { gameReset(); gState = G_READY; gLastInput = millis(); } }
-    else gameTap();
+    else { pongStopFromRunner(); gameTap(); }
     server.send(200, "application/json",
                 "{\"s\":" + String((int)gState) + ",\"p\":" + gScore + ",\"h\":" + gHigh + "}");
   });

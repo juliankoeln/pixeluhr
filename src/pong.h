@@ -1,0 +1,132 @@
+// Spiel "Ping Pong": Schläger links (Spieler 1) und rechts (Spieler 2 oder die Uhr), bis 5 Punkte.
+// Gesteuert per Handy: Hoch/Runter gedrückt halten.
+#pragma once
+
+#define P_PAD 3               // Schlägerhöhe
+#define P_WIN 5               // gespielt wird bis 5
+#define P_HUMAN_MS 15000UL    // so lange nach dem letzten Tipp gilt rechts als Mensch, sonst spielt die Uhr
+#define P_IDLE_MS 60000UL     // ohne Eingabe zurück zur Uhr
+
+enum PState : uint8_t { P_OFF, P_SERVE, P_PLAY, P_POINT, P_OVER };
+PState pState = P_OFF;
+float pPad[2] = {2.5f, 2.5f};     // obere Kante der Schläger
+int8_t pDir[2] = {0, 0};          // -1 hoch, 0 still, 1 runter
+float pBx, pBy, pVx, pVy;
+int pScore[2] = {0, 0};
+int pLastWinner = 0;
+uint32_t pSince = 0, pLastInput = 0, pHumanRight = 0;
+
+void pongStopFromRunner() { pState = P_OFF; }
+
+void pongServe(int towards) {
+  pBx = W / 2.0f - 0.5f; pBy = 1 + esp_random() % 6;
+  pVx = towards ? 0.32f : -0.32f;
+  pVy = ((esp_random() % 2) ? 1 : -1) * (0.12f + (esp_random() % 10) / 60.0f);
+  pState = P_SERVE; pSince = millis();
+}
+
+void pongStart() {
+  pScore[0] = pScore[1] = 0; pPad[0] = pPad[1] = 2.5f; pDir[0] = pDir[1] = 0;
+  pongServe(esp_random() % 2);
+}
+
+bool pongRightIsHuman() { return pHumanRight && millis() - pHumanRight < P_HUMAN_MS; }
+
+void pongMovePads() {
+  for (int i = 0; i < 2; i++) {
+    if (i == 1 && !pongRightIsHuman()) {
+      // Die Uhr spielt: folgt dem Ball, aber nicht perfekt
+      float target = pBy - 1;
+      float sp = pVx > 0 ? 0.16f : 0.06f;
+      if (pPad[1] < target - 0.4f) pPad[1] += sp; else if (pPad[1] > target + 0.4f) pPad[1] -= sp;
+    } else pPad[i] += pDir[i] * 0.3f;
+    pPad[i] = constrain(pPad[i], 0.0f, (float)(H - P_PAD));
+  }
+}
+
+// Trifft der Ball den Schläger? Dann abprallen, je nach Trefferpunkt schräger
+bool pongHit(int side) {
+  float top = pPad[side];
+  if (pBy + 0.5f < top || pBy - 0.5f > top + P_PAD) return false;
+  float rel = (pBy - (top + P_PAD / 2.0f)) / (P_PAD / 2.0f);    // -1 oben ... 1 unten
+  float speed = min(0.8f, fabsf(pVx) * 1.07f);
+  pVx = side == 0 ? speed : -speed;
+  pVy = constrain(pVy + rel * 0.18f, -0.45f, 0.45f);
+  if (fabsf(pVy) < 0.05f) pVy = 0.08f;
+  return true;
+}
+
+void pongStep() {
+  pongMovePads();
+  if (pState != P_PLAY) return;
+  pBx += pVx; pBy += pVy;
+  if (pBy < 0) { pBy = -pBy; pVy = -pVy; }
+  if (pBy > H - 1) { pBy = 2 * (H - 1) - pBy; pVy = -pVy; }
+  if (pVx < 0 && pBx <= 1) {
+    if (pongHit(0)) pBx = 1;
+    else if (pBx < -0.5f) { pScore[1]++; pLastWinner = 1; pState = P_POINT; pSince = millis(); }
+  } else if (pVx > 0 && pBx >= W - 2) {
+    if (pongHit(1)) pBx = W - 2;
+    else if (pBx > W - 0.5f) { pScore[0]++; pLastWinner = 0; pState = P_POINT; pSince = millis(); }
+  }
+}
+
+void pongDrawField() {
+  for (int y = 0; y < H; y += 2) px(W / 2, y, 0x202020);                // Mittellinie
+  for (int k = 0; k < P_PAD; k++) {
+    px(0, (int)(pPad[0] + 0.5f) + k, 0x7CC4FF);
+    px(W - 1, (int)(pPad[1] + 0.5f) + k, pongRightIsHuman() ? 0xFF7EB6 : 0xFFB02E);
+  }
+}
+
+void pongFrame() {
+  uint32_t now = millis();
+  if (now - pLastInput > P_IDLE_MS) { pState = P_OFF; return; }
+  switch (pState) {
+    case P_SERVE:
+      pongMovePads(); pongDrawField();
+      if ((now / 200) % 2) px((int)(pBx + 0.5f), (int)(pBy + 0.5f), 0xF2F2F0);   // Ball blinkt kurz
+      if (now - pSince > 1000) pState = P_PLAY;
+      break;
+    case P_PLAY:
+      pongStep(); pongDrawField();
+      px((int)(pBx + 0.5f), (int)(pBy + 0.5f), 0xF2F2F0);
+      break;
+    case P_POINT: {
+      String s = String(pScore[0]) + ":" + String(pScore[1]);
+      drawStr(s, (W - strWidth(s)) / 2, 1, pLastWinner ? 0xFF7EB6 : 0x7CC4FF);
+      if (now - pSince > 1500) {
+        if (pScore[0] >= P_WIN || pScore[1] >= P_WIN) { pState = P_OVER; pSince = now; }
+        else pongServe(pLastWinner == 0 ? 1 : 0);
+      }
+      break;
+    }
+    case P_OVER: {
+      bool leftWon = pScore[0] > pScore[1];
+      String s = leftWon ? "LINKS!" : (pongRightIsHuman() ? "RECHTS!" : "UHR!");
+      if ((now - pSince) / 1500 % 2) s = String(pScore[0]) + ":" + String(pScore[1]);
+      drawStr(s, (W - strWidth(s)) / 2, 1, leftWon ? 0x7CC4FF : 0xFF7EB6);
+      break;
+    }
+    default: break;
+  }
+}
+
+void setupPongRoutes() {
+  // a=start | dir (p=1/2, d=-1/0/1) | stop
+  server.on("/api/pong", HTTP_POST, [] {
+    String a = server.arg("a");
+    int p = server.arg("p") == "2" ? 1 : 0;
+    pLastInput = millis();
+    if (p == 1) pHumanRight = millis();
+    if (a == "stop") pState = P_OFF;
+    else if (a == "start") { gState = G_OFF; pongStart(); }
+    else if (a == "dir") {
+      if (pState == P_OFF) { gState = G_OFF; pongStart(); }
+      if (pState == P_OVER && server.arg("d") != "0") pongStart();
+      pDir[p] = constrain(server.arg("d").toInt(), -1, 1);
+    }
+    server.send(200, "application/json",
+                "{\"s\":" + String((int)pState) + ",\"l\":" + pScore[0] + ",\"r\":" + pScore[1] + "}");
+  });
+}
