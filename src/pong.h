@@ -103,7 +103,8 @@ void pongFrame() {
     }
     case P_OVER: {
       bool leftWon = pScore[0] > pScore[1];
-      String s = leftWon ? "LINKS!" : (pongRightIsHuman() ? "RECHTS!" : "UHR!");
+      // allein gegen die Uhr: GEWONNEN/VERLOREN, zu zweit: wer gewonnen hat
+      String s = pongRightIsHuman() ? (leftWon ? "LINKS!" : "RECHTS!") : (leftWon ? "GEWONNEN" : "VERLOREN");
       if ((now - pSince) / 1500 % 2) s = String(pScore[0]) + ":" + String(pScore[1]);
       drawStr(s, (W - strWidth(s)) / 2, 1, leftWon ? 0x7CC4FF : 0xFF7EB6);
       break;

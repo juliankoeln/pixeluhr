@@ -55,7 +55,7 @@ function pFrame(){const now=Date.now();if(now-P.last>60000){P.s=0;return}
  if(P.s==1){pPads();pField();if(Math.floor(now/200)%2)px(Math.round(P.bx),Math.round(P.by),0xF2F2F0);if(now-P.since>1000)P.s=2}
  else if(P.s==2){pStep();pField();px(Math.round(P.bx),Math.round(P.by),0xF2F2F0)}
  else if(P.s==3){const t=P.sc[0]+':'+P.sc[1];text(t,(W-tw(t))>>1,1,P.lw?'FF7EB6':'7CC4FF');if(now-P.since>1500){if(P.sc[0]>=5||P.sc[1]>=5){P.s=4;P.since=now}else pServe(P.lw==0?1:0)}}
- else if(P.s==4){const lw=P.sc[0]>P.sc[1];let t=lw?'LINKS!':(pHuman()?'RECHTS!':'UHR!');if(Math.floor((now-P.since)/1500)%2)t=P.sc[0]+':'+P.sc[1];text(t,(W-tw(t))>>1,1,lw?'7CC4FF':'FF7EB6')}}
+ else if(P.s==4){const lw=P.sc[0]>P.sc[1];let t=pHuman()?(lw?'LINKS!':'RECHTS!'):(lw?'GEWONNEN':'VERLOREN');if(Math.floor((now-P.since)/1500)%2)t=P.sc[0]+':'+P.sc[1];text(t,(W-tw(t))>>1,1,lw?'7CC4FF':'FF7EB6')}}
 function frame(){
  fb=new Array(W*H).fill(0);const now=Date.now();
  if(G.s){gFrame();shown=fb.slice();return out6()}
