@@ -41,9 +41,11 @@ jobs:
         run: |
           B=.pio/build/pixeluhr
           BOOTAPP=$(find ~/.platformio/packages/framework-arduinoespressif32 -name boot_app0.bin | head -1)
+          # Leerer Einstellungs-Speicher (NVS, 0x9000-0xDFFF): USB-Flashen löscht so auch WLAN, Name usw.
+          python -c "open('nvs_leer.bin','wb').write(b'\\xff'*0x5000)"
           python -m esptool --chip esp32 merge_bin -o pixeluhr-factory.bin \
             --flash_mode dio --flash_size 4MB \
-            0x1000 $B/bootloader.bin 0x8000 $B/partitions.bin 0xe000 $BOOTAPP 0x10000 $B/firmware.bin
+            0x1000 $B/bootloader.bin 0x8000 $B/partitions.bin 0x9000 nvs_leer.bin 0xe000 $BOOTAPP 0x10000 $B/firmware.bin
           cp $B/firmware.bin pixeluhr-update.bin
           MD5=$(md5sum pixeluhr-update.bin | cut -d' ' -f1)
           SIZE=$(stat -c%s pixeluhr-update.bin)

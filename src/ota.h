@@ -5,6 +5,7 @@
 #include <HTTPClient.h>
 #include <Update.h>
 #include <esp_ota_ops.h>
+#include <esp_system.h>
 #include "certs.h"
 
 // Wo die freigegebenen Versionen liegen (GitHub-Release "latest")
@@ -41,26 +42,35 @@ void drawProgress(int pct) {
   show();
 }
 
+// Nach einem Update: merken, in welchem Speicherplatz die neue Version liegt
 void markNewFirmware() {
-  prefs.begin("ota", false); prefs.putBool("new", true); prefs.putInt("fails", 0); prefs.end();
+  const esp_partition_t *p = esp_ota_get_boot_partition();
+  prefs.begin("ota", false);
+  prefs.putBool("new", true); prefs.putInt("fails", 0); prefs.putString("lbl", p ? p->label : "");
+  prefs.end();
 }
 
 // Ganz am Anfang von setup(): Stürzt eine frisch eingespielte Version immer wieder ab,
 // springt die Uhr zurück auf die vorherige Version (die liegt noch im zweiten Speicherplatz).
+// Gezählt werden nur echte Abstürze (Panic/Watchdog), kein Neustart per Knopf, Stecker oder Einstellung.
 void bootGuard() {
   prefs.begin("ota", false);
-  bool fresh = prefs.getBool("new", false);
-  int fails = prefs.getInt("fails", 0);
-  if (fresh) {
-    fails++;
-    prefs.putInt("fails", fails);
-    if (fails >= MAX_BAD_BOOTS) {
-      prefs.putBool("new", false); prefs.putInt("fails", 0); prefs.end();
-      const esp_partition_t *old = esp_ota_get_next_update_partition(NULL);
-      Serial.println("Neue Version startet nicht sauber, zurück zur alten");
-      if (old && esp_ota_set_boot_partition(old) == ESP_OK) { delay(100); ESP.restart(); }
-      return;
-    }
+  if (!prefs.getBool("new", false)) { prefs.end(); return; }
+  const esp_partition_t *run = esp_ota_get_running_partition();
+  if (!run || prefs.getString("lbl", "") != run->label) {   // z. B. per USB neu geflasht: Notbremse aus
+    prefs.putBool("new", false); prefs.putInt("fails", 0); prefs.end(); return;
+  }
+  esp_reset_reason_t r = esp_reset_reason();
+  bool crash = r == ESP_RST_PANIC || r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT;
+  if (!crash) { prefs.end(); return; }
+  int fails = prefs.getInt("fails", 0) + 1;
+  prefs.putInt("fails", fails);
+  if (fails >= MAX_BAD_BOOTS) {
+    prefs.putBool("new", false); prefs.putInt("fails", 0); prefs.end();
+    const esp_partition_t *old = esp_ota_get_next_update_partition(NULL);
+    Serial.println("Neue Version stürzt immer wieder ab, zurück zur alten");
+    if (old && esp_ota_set_boot_partition(old) == ESP_OK) { delay(100); ESP.restart(); }
+    return;
   }
   prefs.end();
 }
