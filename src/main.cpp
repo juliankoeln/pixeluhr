@@ -234,20 +234,6 @@ uint32_t parseHex(const String &s, uint32_t def) {
 #include "ota.h"
 
 // ---------- WLAN ----------
-void startSetupMode() {
-  setupMode = true;
-  WiFi.disconnect(true);
-  WiFi.mode(WIFI_AP_STA);
-  WiFi.softAP(apSsid.c_str(), apPass.c_str());
-  dns.start(53, "*", WiFi.softAPIP());   // jede Adresse -> Uhr (Einrichtungsseite geht von selbst auf)
-  // Matrix zeigt, wie das Einrichtungs-WLAN heißt
-  String m = devName == "Pixel-Uhr" ? "SETUP " + devId : apSsid;
-  if (wifiFailText.length()) m = "WLAN FEHLER: " + (failReason ? reasonText(failReason) : String("keine Antwort")) + "  " + m;
-  setMessage(m, 0xFFB02E, 1000000);
-  Serial.printf("Einrichtungs-WLAN: %s  Passwort: %s  Seite: http://%s\n",
-                apSsid.c_str(), apPass.c_str(), WiFi.softAPIP().toString().c_str());
-}
-
 // Warum die letzte WLAN-Verbindung scheiterte (für Matrix und Einrichtungsseite)
 volatile uint8_t lastDiscReason = 0;
 String wifiFailText = "";
@@ -261,6 +247,20 @@ String reasonText(uint8_t r) {
     case 200: case 205: return "Signal zu schwach";
     default: return "Fehler " + String(r);
   }
+}
+
+void startSetupMode() {
+  setupMode = true;
+  WiFi.disconnect(true);
+  WiFi.mode(WIFI_AP_STA);
+  WiFi.softAP(apSsid.c_str(), apPass.c_str());
+  dns.start(53, "*", WiFi.softAPIP());   // jede Adresse -> Uhr (Einrichtungsseite geht von selbst auf)
+  // Matrix zeigt, wie das Einrichtungs-WLAN heißt
+  String m = devName == "Pixel-Uhr" ? "SETUP " + devId : apSsid;
+  if (wifiFailText.length()) m = "WLAN FEHLER: " + (failReason ? reasonText(failReason) : String("keine Antwort")) + "  " + m;
+  setMessage(m, 0xFFB02E, 1000000);
+  Serial.printf("Einrichtungs-WLAN: %s  Passwort: %s  Seite: http://%s\n",
+                apSsid.c_str(), apPass.c_str(), WiFi.softAPIP().toString().c_str());
 }
 
 bool connectHome() {
