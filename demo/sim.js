@@ -10,8 +10,35 @@ const px=(x,y,c)=>{if(x>=0&&x<W&&y>=0&&y<H)fb[y*W+x]=c};
 function text(s,x,y,c){c=hex(c);for(const ch of s){const[g,b]=glyph(ch);for(let r=0;r<5;r++)for(let k=0;k<g;k++)if(b[r*g+k]=='1')px(x+k,y+r,c);x+=g+1}}
 function setMsg(t,c,p){st.msg={t,c};st.x=W;st.passes=p;st.start=Date.now();st.hold=0;if(st.tx){st.x=0;st.hold=Date.now()+TRANS+HOLD}}
 function blend(a,b,t){let o=0;for(const s of[0,8,16]){const ca=a>>s&255,cb=b>>s&255;o|=((ca*(256-t)+cb*t)>>8)<<s}return o}
+
+// Spiel "Pixel-Läufer" (gleiche Regeln wie in game.h)
+const G={s:0,y:0,v:0,sp:0,sc:0,score:0,high:0,nh:false,since:0,last:0,obs:[],gap:0};
+const GR=0.05,JU=0.62,PX=4;
+function gReset(){Object.assign(G,{y:0,v:0,sp:0.28,sc:0,score:0,nh:false,obs:[],gap:14})}
+function gGap(){return Math.floor(2*JU/GR*G.sp)+4+Math.floor(Math.random()*12)}
+function gStep(){
+ if(G.y>0||G.v>0){G.y+=G.v;G.v-=GR;if(G.y<=0){G.y=0;G.v=0}}
+ G.sc+=G.sp;
+ while(G.sc>=1){G.sc-=1;G.obs.forEach(o=>o.x--);if(G.obs.length&&G.obs[0].x+G.obs[0].w<0)G.obs.shift();
+  if(--G.gap<=0){if(G.obs.length<6)G.obs.push({x:W,w:Math.random()<0.6?1:2,h:1+Math.floor(Math.random()*(G.score<5?2:3)),c:false});G.gap=gGap()}}
+ for(const o of G.obs)if(!o.c&&o.x+o.w<=PX){o.c=true;G.score++;G.sp=Math.min(0.75,G.sp+0.012)}
+ const pb=6-Math.round(G.y);
+ for(const o of G.obs){if(o.x<=PX+1&&o.x+o.w-1>=PX&&pb>=7-o.h){G.s=3;G.since=Date.now();if(G.score>G.high){G.high=G.score;G.nh=true}return}}}
+function gScene(hit){for(let x=0;x<W;x++)px(x,7,0x2A3A1A);
+ for(const o of G.obs)for(let k=0;k<o.w;k++)for(let h=1;h<=o.h;h++)px(o.x+k,7-h,0x4ADE80);
+ const b=6-Math.round(G.y),c=hit?(Math.floor(Date.now()/150)%2?0xFF5A5A:0x400000):0xFFB02E;
+ px(PX,b-2,c);px(PX+1,b-2,c);px(PX,b-1,c);px(PX+1,b-1,c);
+ if(G.y>0){px(PX,b,c);px(PX+1,b,c)}else px(Math.floor(Date.now()/120)%2?PX:PX+1,b,c)}
+function gFrame(){const now=Date.now();
+ if(G.s==1){gScene(false);if(Math.floor(now/500)%2)text('TIPP',14,1,'7CC4FF');if(now-G.last>30000)G.s=0}
+ else if(G.s==2){gStep();gScene(false)}
+ else if(G.s==3){if(now-G.since<1200)gScene(true);else{const t=(G.nh?'REKORD ':'ENDE ')+G.score;text(t,(W-tw(t))>>1,1,G.nh?'FFE14D':'F2F2F0');if(now-G.since>30000)G.s=0}}}
+function gTap(){G.last=Date.now();
+ if(G.s==0){gReset();G.s=1}else if(G.s==1){gReset();G.s=2;G.v=JU;G.y=0.01}
+ else if(G.s==2){if(G.y==0){G.v=JU;G.y=0.01}}else if(G.s==3&&Date.now()-G.since>800){gReset();G.s=2}}
 function frame(){
  fb=new Array(W*H).fill(0);const now=Date.now();
+ if(G.s){gFrame();shown=fb.slice();return out6()}
  const isMsg=st.passes>0;
  if(isMsg!=st.wasMsg){st.wasMsg=isMsg;if(st.tx){prev=shown.slice();st.trans=st.tx==5?1+Math.floor(Math.random()*4):st.tx;st.tStart=now}}
  if(isMsg){const w=tw(st.msg.t);
@@ -35,16 +62,18 @@ function frame(){
     out[y*W+x]=c}
    fb=out}}
  shown=fb.slice();
- const f=st.b/100*0.85+0.15;
+ return out6()}
+function out6(){const f=st.b/100*0.85+0.15;
  return fb.map(n=>{if(!n)return'000000';return[n>>16,n>>8&255,n&255].map(v=>Math.round(v*f).toString(16).padStart(2,'0')).join('').toUpperCase()}).join('')}
 const q=b=>Object.fromEntries(new URLSearchParams(b||''));
 const ok=v=>Promise.resolve(new Response(typeof v=='string'?v:JSON.stringify(v)));
 window.fetch=(u,o={})=>{const a=q(o.body);
  if(u=='/api/frame')return ok(frame());
- if(u=='/api/info')return ok({ssid:'Zuhause',rssi:-58,ip:'192.168.178.210',ver:'0.4.0',b:st.b,t:st.t,tc:st.tc,tr:true,cc:st.cc,tx:st.tx,au:st.au,os:st.os,nm:st.nm});
+ if(u=='/api/info')return ok({ssid:'Zuhause',rssi:-58,ip:'192.168.178.210',ver:'0.5.0',b:st.b,t:st.t,tc:st.tc,tr:true,cc:st.cc,tx:st.tx,hs:G.high,au:st.au,os:st.os,nm:st.nm});
  if(u=='/api/set'){if(a.b)st.b=+a.b;if(a.cc)st.cc=a.cc;if(a.tx!=null)st.tx=+a.tx;if(a.nm){st.nm=a.nm;document.querySelector('h1').textContent=a.nm;document.getElementById('nmh').textContent='Gespeichert (Demo). Auf der echten Uhr startet sie jetzt neu.';return ok('ok')}return ok('ok')}
  if(u=='/api/text'){const t=(a.t||'').trim();if(a.r!='0'||!t){st.t=t;st.tc=a.c}
   if(t)setMsg(t,a.c,1);else st.passes=0;st.clockSince=Date.now();return ok('ok')}
+ if(u=='/api/game'){if(a.a=='stop')G.s=0;else gTap();return ok({s:G.s,p:G.score,h:G.high})}
  if(u=='/api/update/check'){st.os='Aktuell, keine neuere Version';return ok('ok')}
  if(u=='/api/update/auto'){st.au=a.on!='0';return ok('ok')}
  return ok('ok')};

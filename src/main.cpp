@@ -232,6 +232,7 @@ uint32_t parseHex(const String &s, uint32_t def) {
 }
 
 #include "ota.h"
+#include "game.h"
 
 // ---------- WLAN ----------
 // Warum die letzte WLAN-Verbindung scheiterte (für Matrix und Einrichtungsseite)
@@ -348,7 +349,7 @@ void setupRoutes() {
     String j = "{\"ssid\":\"" + jsonEsc(WiFi.SSID()) + "\",\"rssi\":" + WiFi.RSSI() +
                ",\"ip\":\"" + WiFi.localIP().toString() + "\",\"ver\":\"" FW_VERSION "\",\"b\":" + brightness +
                ",\"t\":\"" + jsonEsc(myText) + "\",\"tc\":\"" + hex6(myColor) + "\",\"tr\":" + (myRepeat ? "true" : "false") +
-               ",\"cc\":\"" + hex6(clockColor) + "\",\"tx\":" + transSetting + ",\"nm\":\"" + jsonEsc(devName) + "\",\"host\":\"" + hostName + "\"" + ",\"au\":" + (autoUpdate ? "true" : "false") +
+               ",\"cc\":\"" + hex6(clockColor) + "\",\"tx\":" + transSetting + ",\"nm\":\"" + jsonEsc(devName) + "\",\"host\":\"" + hostName + "\"" + ",\"hs\":" + gHigh + ",\"au\":" + (autoUpdate ? "true" : "false") +
                ",\"os\":\"" + jsonEsc(otaStatus) + "\"}";
     server.send(200, "application/json", j);
   });
@@ -399,6 +400,7 @@ void setupRoutes() {
   });
 
   setupOtaRoutes();
+  setupGameRoutes();
 
   // Alles andere: im Einrichtungsmodus zur Einrichtungsseite umleiten (Captive Portal)
   server.onNotFound([] {
@@ -438,6 +440,7 @@ void setup() {
   prefs.begin("cfg", true); brightness = prefs.getInt("b", 40); autoUpdate = prefs.getBool("au", true);
   transSetting = prefs.getUChar("tx", T_SLIDE_UP); prefs.end();
   loadText();
+  gameLoadHigh();
   Serial.printf("\nPixel-Uhr %s, Gerät %s\n", FW_VERSION, devId.c_str());
 
   if (!connectHome()) startSetupMode();
@@ -469,6 +472,12 @@ void loop() {
   if (millis() - lastFrame >= 20) {
     lastFrame = millis();
     clearFb();
+    if (gState != G_OFF) {                 // Spiel läuft: nur das Spiel zeigen
+      gameFrame();
+      memcpy(shownFb, fb, sizeof(fb));
+      show();
+      return;
+    }
     static bool wasMsg = false;
     bool isMsg = msgPasses > 0;
     if (isMsg != wasMsg) { startTransition(); wasMsg = isMsg; }

@@ -78,6 +78,13 @@ static const char MAIN_HTML[] = R"HTML(<!doctype html><html lang="de"><head><met
 <button class="sec" id="del" onclick="txt.value='';sendText(1)" style="display:none">Text entfernen</button>
 </div>
 <div class="card">
+<p style="font-weight:600">Spielen: Pixel-Läufer</p>
+<p class="muted">Tippe auf „Springen“, um über die grünen Hindernisse zu hüpfen. Es wird immer schneller. Am Computer geht auch die Leertaste.</p>
+<button id="jump" style="height:110px;font-size:22px;touch-action:manipulation;user-select:none;-webkit-user-select:none">Springen</button>
+<div style="display:flex;justify-content:space-between" class="muted"><span id="gp">Punkte: 0</span><span id="gh">Rekord: 0</span></div>
+<button class="sec" onclick="game('stop')">Spiel beenden</button>
+</div>
+<div class="card">
 <p style="font-weight:600">Farbe der Uhrzeit</p>
 <div class="dots" id="ccol"></div>
 </div>
@@ -127,6 +134,9 @@ const g=m.getContext('2d');
 function draw(h){g.fillStyle='#050506';g.fillRect(0,0,320,80);for(let i=0;i<256;i++){const x=i%32,y=i>>5,c=h.substr(i*6,6);
 g.fillStyle=c=='000000'?'#1a1b1f':'#'+c;g.beginPath();g.arc(x*10+5,y*10+5,4,0,7);g.fill()}}
 function poll(){fetch('/api/frame').then(r=>r.text()).then(h=>{draw(h);on.style.opacity=1;setTimeout(poll,150)}).catch(()=>{on.style.opacity=.3;setTimeout(poll,1000)})}
+function game(a){return post('/api/game','a='+a).then(r=>r.json()).then(g=>{gp.textContent='Punkte: '+g.p;gh.textContent='Rekord: '+g.h}).catch(()=>{})}
+jump.addEventListener('pointerdown',e=>{e.preventDefault();game('tap')});
+document.addEventListener('keydown',e=>{if(e.code=='Space'&&document.activeElement.tagName!='INPUT'){e.preventDefault();game('tap')}});
 function stat(){fetch('/api/info').then(r=>r.json()).then(i=>{os.textContent=i.os;if(i.os.startsWith('Suche'))setTimeout(stat,2000)}).catch(()=>{os.textContent='Uhr startet neu …';setTimeout(stat,3000)})}
 function chk(){os.textContent='Suche …';post('/api/update/check','').then(()=>setTimeout(stat,2000))}
 function upl(){const f=uf.files[0];if(!f){os.textContent='Bitte zuerst eine Datei wählen.';return}
@@ -137,7 +147,7 @@ function nmHint(){const n=nm.value.trim()||'Pixel-Uhr';const ss=n=='Pixel-Uhr'?n
 nm.oninput=nmHint;
 function saveName(){const n=nm.value.trim();if(n.length<3){nmh.textContent='Bitte mindestens 3 Zeichen.';return}
  post('/api/set','nm='+encodeURIComponent(n)).then(r=>r.text()).then(h=>{if(h&&h!='ok'){nmh.textContent='Gespeichert. Die Uhr startet neu und ist gleich unter http://'+h+'.local erreichbar.';setTimeout(()=>location.href='http://'+h+'.local/',6000)}})}
-fetch('/api/info').then(r=>r.json()).then(i=>{au.checked=i.au;nm.value=i.nm;nmHint();tx.value=i.tx;os.textContent=i.os;b.value=i.b;bv.textContent=i.b+' %';saved=i.t;txt.value=i.t;tc=i.tc;markT(i.tc);markC(i.cc);showCur();
+fetch('/api/info').then(r=>r.json()).then(i=>{au.checked=i.au;gh.textContent='Rekord: '+i.hs;nm.value=i.nm;nmHint();tx.value=i.tx;os.textContent=i.os;b.value=i.b;bv.textContent=i.b+' %';saved=i.t;txt.value=i.t;tc=i.tc;markT(i.tc);markC(i.cc);showCur();
  info.textContent='WLAN „'+i.ssid+'“ · Signal '+i.rssi+' dBm · IP '+i.ip+' · Version '+i.ver});
 poll();
 </script></body></html>)HTML";
