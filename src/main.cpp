@@ -402,9 +402,9 @@ void setup() {
   strip.begin(); clearFb(); show();
 
   uint64_t mac = ESP.getEfuseMac();
-  char id[5]; snprintf(id, sizeof(id), "%04X", (unsigned)((mac >> 32) & 0xFFFF));
+  // Kennung nur aus Ziffern (Buchstaben wie "800B" lesen sich auf der Matrix falsch)
+  char id[5]; snprintf(id, sizeof(id), "%04u", (unsigned)(((mac >> 24) & 0xFFFFFF) % 10000));
   devId = id;
-  devId.toLowerCase();
   prefs.begin("cfg", true); devName = prefs.getString("nm", "Pixel-Uhr"); prefs.end();
   applyName();
 
