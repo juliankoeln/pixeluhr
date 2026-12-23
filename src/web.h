@@ -122,7 +122,7 @@ function upl(){const f=uf.files[0];if(!f){os.textContent='Bitte zuerst eine Date
  const d=new FormData();d.append('f',f,f.name);os.textContent='Wird eingespielt, nicht ausschalten …';
  fetch('/update',{method:'POST',body:d}).then(r=>r.text()).then(t=>{os.textContent=t=='ok'?'Fertig, die Uhr startet neu.':t}).catch(()=>{os.textContent='Fehler beim Hochladen.'})}
 function hostOf(n){n=n.toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,24);return n||'pixeluhr'}
-function nmHint(){const n=nm.value.trim()||'Pixel-Uhr';nmh.textContent='Adresse: http://'+hostOf(n)+'.local · Einrichtungs-WLAN: '+n+'-%ID%'}
+function nmHint(){const n=nm.value.trim()||'Pixel-Uhr';const ss=n=='Pixel-Uhr'?n+'-%ID%':n;nmh.textContent='Adresse: http://'+hostOf(n)+'.local · Einrichtungs-WLAN: '+ss+' · Passwort: '+ss.toLowerCase()}
 nm.oninput=nmHint;
 function saveName(){const n=nm.value.trim();if(n.length<3){nmh.textContent='Bitte mindestens 3 Zeichen.';return}
  post('/api/set','nm='+encodeURIComponent(n)).then(r=>r.text()).then(h=>{if(h&&h!='ok'){nmh.textContent='Gespeichert. Die Uhr startet neu und ist gleich unter http://'+h+'.local erreichbar.';setTimeout(()=>location.href='http://'+h+'.local/',6000)}})}

@@ -59,8 +59,10 @@ String makeHost(const String &n) {
 
 void applyName() {
   hostName = makeHost(devName);
-  apSsid = devName + "-" + devId;          // z. B. Ava-800b
-  apPass = apSsid; apPass.toLowerCase();   // Passwort = WLAN-Name klein geschrieben, z. B. ava-800b
+  // Ohne Namen: Pixel-Uhr-<Kennung>, damit mehrere neue Uhren unterscheidbar sind.
+  // Mit eigenem Namen: genau dieser Name, z. B. "Ava-1234".
+  apSsid = devName == "Pixel-Uhr" ? devName + "-" + devId : devName;
+  apPass = apSsid; apPass.toLowerCase();   // Passwort = WLAN-Name klein geschrieben, z. B. ava-1234
   while (apPass.length() < 8) apPass += "0";   // WLAN-Passwörter brauchen mindestens 8 Zeichen
 }
 int brightness = 40;         // Prozent
