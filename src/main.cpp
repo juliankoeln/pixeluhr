@@ -261,7 +261,8 @@ uint8_t failReason = 0;
 String reasonText(uint8_t r) {
   switch (r) {
     case 0: return "";
-    case 2: case 15: case 202: case 204: return "Passwort falsch";
+    case 2: case 202: return "Passwort falsch";
+    case 15: case 204: return "Anmeldung abgebrochen (Passwort? Empfang?)";
     case 201: return "WLAN nicht gefunden (2,4 GHz? Name richtig?)";
     case 203: return "WLAN lehnt die Uhr ab";
     case 200: case 205: return "Signal zu schwach";
