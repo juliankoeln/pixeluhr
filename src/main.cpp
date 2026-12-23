@@ -14,6 +14,7 @@
 #include <time.h>
 #include "font.h"
 #include "web.h"
+#include "qr.h"
 
 #ifndef FW_VERSION
 #define FW_VERSION   "0.0.0-dev"   // echte Nummer setzt GitHub beim Release
@@ -328,6 +329,7 @@ String jsonEsc(const String &in) {
 }
 
 void setupRoutes() {
+  server.on("/qr.js", [] { server.sendHeader("Cache-Control", "max-age=604800"); server.send(200, "application/javascript", QR_JS); });
   server.on("/style.css", [] { server.sendHeader("Cache-Control", "max-age=86400"); server.send(200, "text/css", CSS); });
 
   server.on("/", [] {

@@ -92,6 +92,10 @@ static const char MAIN_HTML[] = R"HTML(<!doctype html><html lang="de"><head><met
 <button id="pd" style="height:100px;font-size:22px;touch-action:none;user-select:none;-webkit-user-select:none">▼ Runter</button></div>
 <div style="display:flex;justify-content:space-between" class="muted"><span id="pst">Stand 0:0</span></div>
 <div class="two"><button class="sec" onclick="pong('a=start&p='+ps)">Neues Spiel</button><button class="sec" onclick="pong('a=stop')">Beenden</button></div>
+<button class="sec" onclick="invite()">Freund einladen (QR-Code)</button>
+<div id="qrbox" style="display:none;flex-direction:column;align-items:center;gap:8px">
+<div id="qr" style="background:#fff;padding:12px;border-radius:12px;line-height:0"></div>
+<p class="muted" style="text-align:center">Mit der Handy-Kamera scannen. Das Handy muss im selben WLAN sein wie die Uhr.<br><span id="qrurl"></span></p></div>
 </div>
 <div class="card">
 <p style="font-weight:600">Farbe der Uhrzeit</p>
@@ -154,9 +158,13 @@ jump.addEventListener('pointerdown',e=>{e.preventDefault();game('tap')});
 document.addEventListener('keydown',e=>{if(e.code=='Space'&&document.activeElement.tagName!='INPUT'){e.preventDefault();game('tap')}});
 function tm(v){const[h,m]=v.split(':');return h*60+ +m}
 function hm(n){return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
-let ps=1;
+let ps=1,myIp='';
+function invite(){const u='http://'+(myIp||location.host)+'/?p=2#pong';
+ const draw=()=>{const q=qrcode(0,'M');q.addData(u);q.make();qr.innerHTML=q.createSvgTag(6,0);qrurl.textContent=u;qrbox.style.display='flex'};
+ if(window.qrcode)draw();else{const sc=document.createElement('script');sc.src='/qr.js';sc.onload=draw;document.head.appendChild(sc)}}
 function side(n){ps=n;pl.style.outline=n==1?'2px solid #FFB02E':'';pr.style.outline=n==2?'2px solid #FFB02E':''}
-side(1);
+side(/[?&]p=2/.test(location.search)?2:1);
+if(/[?&]p=2/.test(location.search))setTimeout(()=>pu.scrollIntoView({block:'center'}),300);
 function pong(b){gameOn=Date.now();return post('/api/pong',b).then(r=>r.json()).then(g=>{pst.textContent='Stand '+g.l+':'+g.r}).catch(()=>{})}
 [[pu,-1],[pd,1]].forEach(([el,d])=>{
  el.addEventListener('pointerdown',e=>{e.preventDefault();pong('a=dir&p='+ps+'&d='+d)});
@@ -173,7 +181,7 @@ function nmHint(){const n=nm.value.trim()||'Pixel-Uhr';const ss=n=='Pixel-Uhr'?n
 nm.oninput=nmHint;
 function saveName(){const n=nm.value.trim();if(n.length<3){nmh.textContent='Bitte mindestens 3 Zeichen.';return}
  post('/api/set','nm='+encodeURIComponent(n)).then(r=>r.text()).then(h=>{if(h&&h!='ok'){nmh.textContent='Gespeichert. Die Uhr startet neu und ist gleich unter http://'+h+'.local erreichbar.';setTimeout(()=>location.href='http://'+h+'.local/',6000)}})}
-fetch('/api/info').then(r=>r.json()).then(i=>{au.checked=i.au;nt.checked=i.nt;ns.value=hm(i.ns);ne.value=hm(i.ne);nb.value=i.nb;nbv.textContent=i.nb==0?'aus':i.nb+' %';if(i.night)nst.textContent='gerade aktiv';gh.textContent='Rekord: '+i.hs;nm.value=i.nm;nmHint();tx.value=i.tx;os.textContent=i.os;b.value=i.b;bv.textContent=i.b+' %';saved=i.t;txt.value=i.t;tc=i.tc;markT(i.tc);markC(i.cc);showCur();
+fetch('/api/info').then(r=>r.json()).then(i=>{myIp=i.ip;au.checked=i.au;nt.checked=i.nt;ns.value=hm(i.ns);ne.value=hm(i.ne);nb.value=i.nb;nbv.textContent=i.nb==0?'aus':i.nb+' %';if(i.night)nst.textContent='gerade aktiv';gh.textContent='Rekord: '+i.hs;nm.value=i.nm;nmHint();tx.value=i.tx;os.textContent=i.os;b.value=i.b;bv.textContent=i.b+' %';saved=i.t;txt.value=i.t;tc=i.tc;markT(i.tc);markC(i.cc);showCur();
  info.textContent='WLAN „'+i.ssid+'“ · Signal '+i.rssi+' dBm · IP '+i.ip+' · Version '+i.ver});
 poll();
 </script></body></html>)HTML";

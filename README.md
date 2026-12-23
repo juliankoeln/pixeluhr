@@ -29,3 +29,7 @@ Datenleitung GPIO 32 (über 330 Ω), Matrix spaltenweise im Zickzack. Falls das 
 
 ## Demo
 `demo/index.html` ist die echte Webseite mit simulierter Matrix, zum Ausprobieren im Browser. Neu erzeugen nach Änderungen an `src/web.h` oder `src/font.h`: `python3 demo/build.py`.
+
+## Fremder Code
+- `src/qr.h`: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4, Copyright (c) 2009 Kazuhiko Arase, MIT-Lizenz.
+- `src/certs.h`: öffentliche Stammzertifikate aus der Mozilla-Liste.
