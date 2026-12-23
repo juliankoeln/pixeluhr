@@ -1,7 +1,7 @@
 {
 // Nachbau der Firmware-Logik im Browser (nur für die Demo-Seite)
 const F=__FONT__,W=32,H=8,TRANS=450,HOLD=1200;
-const st={b:40,t:'Willkommen zu Hause!',tc:'FFB02E',cc:'F2F2F0',tx:1,msg:null,x:W,passes:0,start:0,last:0,hold:0,clockSince:Date.now(),au:true,os:'',wasMsg:false,trans:0,tStart:0};
+const st={b:40,t:'Willkommen zu Hause!',tc:'FFB02E',cc:'F2F2F0',tx:1,msg:null,x:W,passes:0,start:0,last:0,hold:0,clockSince:Date.now(),au:true,os:'',nm:'Pixel-Uhr',wasMsg:false,trans:0,tStart:0};
 let fb=new Array(W*H).fill(0),shown=fb.slice(),prev=fb.slice();
 const hex=h=>parseInt(h,16);
 const glyph=c=>{c=c.toUpperCase();return F[c]||F['?']};
@@ -41,8 +41,8 @@ const q=b=>Object.fromEntries(new URLSearchParams(b||''));
 const ok=v=>Promise.resolve(new Response(typeof v=='string'?v:JSON.stringify(v)));
 window.fetch=(u,o={})=>{const a=q(o.body);
  if(u=='/api/frame')return ok(frame());
- if(u=='/api/info')return ok({ssid:'Zuhause',rssi:-58,ip:'192.168.178.210',ver:'0.4.0',b:st.b,t:st.t,tc:st.tc,tr:true,cc:st.cc,tx:st.tx,au:st.au,os:st.os});
- if(u=='/api/set'){if(a.b)st.b=+a.b;if(a.cc)st.cc=a.cc;if(a.tx!=null)st.tx=+a.tx;return ok('ok')}
+ if(u=='/api/info')return ok({ssid:'Zuhause',rssi:-58,ip:'192.168.178.210',ver:'0.4.0',b:st.b,t:st.t,tc:st.tc,tr:true,cc:st.cc,tx:st.tx,au:st.au,os:st.os,nm:st.nm});
+ if(u=='/api/set'){if(a.b)st.b=+a.b;if(a.cc)st.cc=a.cc;if(a.tx!=null)st.tx=+a.tx;if(a.nm){st.nm=a.nm;document.querySelector('h1').textContent=a.nm;document.getElementById('nmh').textContent='Gespeichert (Demo). Auf der echten Uhr startet sie jetzt neu.';return ok('ok')}return ok('ok')}
  if(u=='/api/text'){const t=(a.t||'').trim();if(a.r!='0'||!t){st.t=t;st.tc=a.c}
   if(t)setMsg(t,a.c,1);else st.passes=0;st.clockSince=Date.now();return ok('ok')}
  if(u=='/api/update/check'){st.os='Aktuell, keine neuere Version';return ok('ok')}

@@ -24,9 +24,9 @@ canvas{width:100%;background:#050506;border-radius:12px;border:6px solid #1d1e22
 )CSS";
 
 static const char SETUP_HTML[] = R"HTML(<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pixel-Uhr einrichten</title><link rel="stylesheet" href="/style.css"></head><body><main>
+<title>%NAME% einrichten</title><link rel="stylesheet" href="/style.css"></head><body><main>
 <p class="muted" style="color:#FFB02E;font-weight:600">EINRICHTUNG</p>
-<h1>Pixel-Uhr gefunden</h1>
+<h1>%NAME% gefunden</h1>
 <p class="muted">Wähle euer WLAN, damit die Uhr ins Internet kommt.</p>
 <div class="card" id="nets"><p class="muted">Suche WLANs …</p></div>
 <button class="sec" onclick="scan()">Nochmal suchen</button>
@@ -49,13 +49,13 @@ static const char SAVED_HTML[] = R"HTML(<!doctype html><html lang="de"><head><me
 <title>Gespeichert</title><link rel="stylesheet" href="/style.css"></head><body><main>
 <h1>Gespeichert ✓</h1>
 <p>Die Uhr startet jetzt neu und verbindet sich mit „%SSID%“.</p>
-<p class="muted">Dein Handy geht von selbst zurück in euer WLAN. Danach erreichst du die Uhr unter <b>http://pixeluhr.local</b>.</p>
+<p class="muted">Dein Handy geht von selbst zurück in euer WLAN. Danach erreichst du die Uhr unter <b>http://%HOST%.local</b>.</p>
 <p class="muted">Klappt die Verbindung nicht, macht die Uhr nach ca. 30 Sekunden wieder ihr Einrichtungs-WLAN auf.</p>
 </main></body></html>)HTML";
 
 static const char MAIN_HTML[] = R"HTML(<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pixel-Uhr</title><link rel="stylesheet" href="/style.css"></head><body><main>
-<div style="display:flex;justify-content:space-between;align-items:center"><h1>Pixel-Uhr</h1><span id="on" class="muted" style="color:#4ade80">● online</span></div>
+<title>%NAME%</title><link rel="stylesheet" href="/style.css"></head><body><main>
+<div style="display:flex;justify-content:space-between;align-items:center"><h1>%NAME%</h1><span id="on" class="muted" style="color:#4ade80">● online</span></div>
 <canvas id="m" width="320" height="80"></canvas>
 <p class="muted" style="text-align:center;margin-top:-8px">Live-Vorschau: genau das zeigt die Uhr</p>
 <div class="card">
@@ -87,6 +87,12 @@ static const char MAIN_HTML[] = R"HTML(<!doctype html><html lang="de"><head><met
 <button class="sec" onclick="upl()">Datei einspielen</button>
 <p class="muted">Nimm die Datei pixeluhr-update.bin. Die Uhr startet danach neu, deine Einstellungen bleiben.</p></div></details>
 </div>
+<div class="card">
+<label for="nm" style="font-weight:600">Name der Uhr</label>
+<input type="text" id="nm" maxlength="20" placeholder="z. B. Ava">
+<p class="muted" id="nmh"></p>
+<button class="sec" onclick="saveName()">Name speichern</button>
+</div>
 <div class="card"><p class="muted" id="info"></p>
 <button class="sec" onclick="if(confirm('WLAN-Daten löschen und neu einrichten?'))post('/api/reset','')">WLAN neu einrichten</button></div>
 </main><script>
@@ -115,7 +121,12 @@ function chk(){os.textContent='Suche …';post('/api/update/check','').then(()=>
 function upl(){const f=uf.files[0];if(!f){os.textContent='Bitte zuerst eine Datei wählen.';return}
  const d=new FormData();d.append('f',f,f.name);os.textContent='Wird eingespielt, nicht ausschalten …';
  fetch('/update',{method:'POST',body:d}).then(r=>r.text()).then(t=>{os.textContent=t=='ok'?'Fertig, die Uhr startet neu.':t}).catch(()=>{os.textContent='Fehler beim Hochladen.'})}
-fetch('/api/info').then(r=>r.json()).then(i=>{au.checked=i.au;tx.value=i.tx;os.textContent=i.os;b.value=i.b;bv.textContent=i.b+' %';saved=i.t;txt.value=i.t;tc=i.tc;markT(i.tc);markC(i.cc);showCur();
+function hostOf(n){n=n.toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,24);return n||'pixeluhr'}
+function nmHint(){const n=nm.value.trim()||'Pixel-Uhr';nmh.textContent='Adresse: http://'+hostOf(n)+'.local · Einrichtungs-WLAN: '+n+'-%ID%'}
+nm.oninput=nmHint;
+function saveName(){const n=nm.value.trim();if(n.length<3){nmh.textContent='Bitte mindestens 3 Zeichen.';return}
+ post('/api/set','nm='+encodeURIComponent(n)).then(r=>r.text()).then(h=>{if(h&&h!='ok'){nmh.textContent='Gespeichert. Die Uhr startet neu und ist gleich unter http://'+h+'.local erreichbar.';setTimeout(()=>location.href='http://'+h+'.local/',6000)}})}
+fetch('/api/info').then(r=>r.json()).then(i=>{au.checked=i.au;nm.value=i.nm;nmHint();tx.value=i.tx;os.textContent=i.os;b.value=i.b;bv.textContent=i.b+' %';saved=i.t;txt.value=i.t;tc=i.tc;markT(i.tc);markC(i.cc);showCur();
  info.textContent='WLAN „'+i.ssid+'“ · Signal '+i.rssi+' dBm · IP '+i.ip+' · Version '+i.ver});
 poll();
 </script></body></html>)HTML";

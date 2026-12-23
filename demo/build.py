@@ -9,7 +9,7 @@ for m in re.finditer(r"\{('(?:\\'|[^'])'|G_\w+),\s*(\d),\s*\"([01]+)\"\}",font):
     glyphs[ch]=[int(m.group(2)),m.group(3)]
 css=re.search(r'CSS\[\] = R"CSS\((.*?)\)CSS"',web,re.S).group(1)
 main=re.search(r'MAIN_HTML\[\] = R"HTML\((.*?)\)HTML"',web,re.S).group(1)
-main=main.replace('%ID%','A1B2').replace('%VER%','0.4.0')
+main=main.replace('%ID%','800b').replace('%VER%','0.4.0').replace('%NAME%','Pixel-Uhr').replace('%HOST%','pixeluhr')
 sim=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'sim.js')).read().replace('__FONT__',json.dumps(glyphs,ensure_ascii=False))
 banner='<p class="muted" style="background:#25262b;border-radius:12px;padding:10px 14px">Demo im Browser: So sieht die Seite auf der Uhr aus (pixeluhr.local). Alles funktioniert hier nur zum Ausprobieren, an keine echte Uhr angeschlossen.</p>'
 main=main.replace('<link rel="stylesheet" href="/style.css">','<meta name="claude:search" content="Demo der Einstellungsseite einer selbstgebauten LED-Pixel-Uhr mit 32x8 Punkten. Man tippt einen eigenen Text, wählt Farben für Text und Uhrzeit und sieht die Anzeige live in einer simulierten Punktmatrix. Dunkles, schlichtes Handy-Layout wie eine Geräte-Webseite."><style>'+css+'</style>')

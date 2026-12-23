@@ -39,6 +39,30 @@ uint32_t fb[H][W];           // Bildspeicher, 0xRRGGBB
 bool setupMode = false;
 bool hasCreds = false;
 String devId, apSsid, apPass;
+String devName = "Pixel-Uhr";   // Name der Uhr, auf der Seite änderbar (z. B. "Ava")
+String hostName = "pixeluhr";   // daraus: http://<hostName>.local
+
+// "Avas Uhr" -> "avas-uhr" (nur a-z, 0-9 und Bindestrich, für die .local-Adresse)
+String makeHost(const String &n) {
+  String in = n; in.toLowerCase();
+  in.replace("ä", "ae"); in.replace("ö", "oe"); in.replace("ü", "ue"); in.replace("ß", "ss");
+  in.replace("Ä", "ae"); in.replace("Ö", "oe"); in.replace("Ü", "ue");
+  String o;
+  for (char c : in) {
+    if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) o += c;
+    else if (o.length() && !o.endsWith("-")) o += '-';
+  }
+  while (o.endsWith("-")) o.remove(o.length() - 1);
+  if (o.length() > 24) o = o.substring(0, 24);
+  return o.isEmpty() ? String("pixeluhr") : o;
+}
+
+void applyName() {
+  hostName = makeHost(devName);
+  apSsid = devName + "-" + devId;          // z. B. Ava-800b
+  apPass = apSsid; apPass.toLowerCase();   // Passwort = WLAN-Name klein geschrieben, z. B. ava-800b
+  while (apPass.length() < 8) apPass += "0";   // WLAN-Passwörter brauchen mindestens 8 Zeichen
+}
 int brightness = 40;         // Prozent
 
 // Laufende Anzeige (Text oder Statusmeldung)
@@ -226,7 +250,7 @@ bool connectHome() {
   hasCreds = !ssid.isEmpty();
   if (!hasCreds) return false;
   WiFi.mode(WIFI_STA);
-  WiFi.setHostname("pixeluhr");
+  WiFi.setHostname(hostName.c_str());
   WiFi.begin(ssid.c_str(), pw.c_str());
   Serial.printf("Verbinde mit %s", ssid.c_str());
   setMessage("WLAN", 0x7CC4FF, 1000000);
@@ -246,6 +270,7 @@ bool connectHome() {
 String page(const char *tpl) {
   String s(tpl);
   s.replace("%ID%", devId); s.replace("%VER%", FW_VERSION);
+  s.replace("%NAME%", devName); s.replace("%HOST%", hostName);
   return s;
 }
 String jsonEsc(const String &in) {
@@ -277,7 +302,7 @@ void setupRoutes() {
   server.on("/save", HTTP_POST, [] {
     String ssid = server.arg("ssid"), pw = server.arg("pw");
     prefs.begin("wifi", false); prefs.putString("ssid", ssid); prefs.putString("pw", pw); prefs.end();
-    String s(SAVED_HTML); s.replace("%SSID%", ssid);
+    String s(SAVED_HTML); s.replace("%SSID%", ssid); s.replace("%HOST%", hostName);
     server.send(200, "text/html", s);
     delay(1500); ESP.restart();
   });
@@ -293,13 +318,25 @@ void setupRoutes() {
     String j = "{\"ssid\":\"" + jsonEsc(WiFi.SSID()) + "\",\"rssi\":" + WiFi.RSSI() +
                ",\"ip\":\"" + WiFi.localIP().toString() + "\",\"ver\":\"" FW_VERSION "\",\"b\":" + brightness +
                ",\"t\":\"" + jsonEsc(myText) + "\",\"tc\":\"" + hex6(myColor) + "\",\"tr\":" + (myRepeat ? "true" : "false") +
-               ",\"cc\":\"" + hex6(clockColor) + "\",\"tx\":" + transSetting + ",\"au\":" + (autoUpdate ? "true" : "false") +
+               ",\"cc\":\"" + hex6(clockColor) + "\",\"tx\":" + transSetting + ",\"nm\":\"" + jsonEsc(devName) + "\",\"host\":\"" + hostName + "\"" + ",\"au\":" + (autoUpdate ? "true" : "false") +
                ",\"os\":\"" + jsonEsc(otaStatus) + "\"}";
     server.send(200, "application/json", j);
   });
   server.on("/api/set", HTTP_POST, [] {
     prefs.begin("cfg", false);
     if (server.hasArg("b")) { brightness = constrain(server.arg("b").toInt(), 5, 100); prefs.putInt("b", brightness); }
+    if (server.hasArg("nm")) {
+      String n = server.arg("nm"); n.trim();
+      String clean;
+      for (char c : n) if (c != '"' && c != '\\' && c != '<' && c != '>' && (uint8_t)c >= 0x20) clean += c;
+      if (clean.length() >= 3 && clean.length() <= 20 && clean != devName) {
+        devName = clean; prefs.putString("nm", devName); applyName();
+        prefs.end();
+        server.send(200, "text/plain", hostName);
+        delay(800); ESP.restart();
+        return;
+      }
+    }
     if (server.hasArg("tx")) { transSetting = constrain(server.arg("tx").toInt(), 0, (int)T_RANDOM); prefs.putUChar("tx", transSetting); }
     if (server.hasArg("cc")) { clockColor = parseHex(server.arg("cc"), clockColor); prefs.putUInt("cc", clockColor); }
     prefs.end();
@@ -364,9 +401,9 @@ void setup() {
   uint64_t mac = ESP.getEfuseMac();
   char id[5]; snprintf(id, sizeof(id), "%04X", (unsigned)((mac >> 32) & 0xFFFF));
   devId = id;
-  devId.toLowerCase();               // Name und Passwort gleich geschrieben: Pixel-Uhr-800b / pixel-800b
-  apSsid = "Pixel-Uhr-" + devId;
-  apPass = "pixel-" + devId;
+  devId.toLowerCase();
+  prefs.begin("cfg", true); devName = prefs.getString("nm", "Pixel-Uhr"); prefs.end();
+  applyName();
 
   prefs.begin("cfg", true); brightness = prefs.getInt("b", 40); autoUpdate = prefs.getBool("au", true);
   transSetting = prefs.getUChar("tx", T_SLIDE_UP); prefs.end();
@@ -376,7 +413,7 @@ void setup() {
   if (!connectHome()) startSetupMode();
   else {
     configTzTime("CET-1CEST,M3.5.0,M10.5.0/3", "de.pool.ntp.org", "pool.ntp.org");
-    if (MDNS.begin("pixeluhr")) MDNS.addService("http", "tcp", 80);
+    if (MDNS.begin(hostName.c_str())) MDNS.addService("http", "tcp", 80);
   }
   setupRoutes();
   server.begin();
