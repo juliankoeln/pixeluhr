@@ -28,6 +28,7 @@ static const char SETUP_HTML[] = R"HTML(<!doctype html><html lang="de"><head><me
 <p class="muted" style="color:#FFB02E;font-weight:600">EINRICHTUNG</p>
 <h1>%NAME% gefunden</h1>
 <p class="muted">Wähle euer WLAN, damit die Uhr ins Internet kommt.</p>
+%FAIL%
 <div class="card" id="nets"><p class="muted">Suche WLANs …</p></div>
 <button class="sec" onclick="scan()">Nochmal suchen</button>
 <form class="card" method="post" action="/save" onsubmit="return chk()">

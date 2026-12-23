@@ -241,9 +241,26 @@ void startSetupMode() {
   WiFi.softAP(apSsid.c_str(), apPass.c_str());
   dns.start(53, "*", WiFi.softAPIP());   // jede Adresse -> Uhr (Einrichtungsseite geht von selbst auf)
   // Matrix zeigt, wie das Einrichtungs-WLAN heißt
-  setMessage(devName == "Pixel-Uhr" ? "SETUP " + devId : apSsid, 0xFFB02E, 1000000);
+  String m = devName == "Pixel-Uhr" ? "SETUP " + devId : apSsid;
+  if (wifiFailText.length()) m = "WLAN FEHLER: " + (failReason ? reasonText(failReason) : String("keine Antwort")) + "  " + m;
+  setMessage(m, 0xFFB02E, 1000000);
   Serial.printf("Einrichtungs-WLAN: %s  Passwort: %s  Seite: http://%s\n",
                 apSsid.c_str(), apPass.c_str(), WiFi.softAPIP().toString().c_str());
+}
+
+// Warum die letzte WLAN-Verbindung scheiterte (für Matrix und Einrichtungsseite)
+volatile uint8_t lastDiscReason = 0;
+String wifiFailText = "";
+uint8_t failReason = 0;
+String reasonText(uint8_t r) {
+  switch (r) {
+    case 0: return "";
+    case 2: case 15: case 202: case 204: return "Passwort falsch";
+    case 201: return "WLAN nicht gefunden (2,4 GHz? Name richtig?)";
+    case 203: return "WLAN lehnt die Uhr ab";
+    case 200: case 205: return "Signal zu schwach";
+    default: return "Fehler " + String(r);
+  }
 }
 
 bool connectHome() {
@@ -254,6 +271,9 @@ bool connectHome() {
   if (!hasCreds) return false;
   WiFi.setHostname(hostName.c_str());   // muss vor WiFi.mode stehen, sonst wird der Name ignoriert
   WiFi.mode(WIFI_STA);
+  WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t info) {
+    lastDiscReason = info.wifi_sta_disconnected.reason;
+  }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
   WiFi.begin(ssid.c_str(), pw.c_str());
   Serial.printf("Verbinde mit %s", ssid.c_str());
   setMessage("WLAN", 0x7CC4FF, 1000000);
@@ -263,7 +283,12 @@ bool connectHome() {
     if (millis() % 1000 < 20) Serial.print('.');
   }
   Serial.println();
-  if (WiFi.status() != WL_CONNECTED) return false;
+  if (WiFi.status() != WL_CONNECTED) {
+    failReason = lastDiscReason;
+    wifiFailText = "„" + ssid + "“: " + (lastDiscReason ? reasonText(lastDiscReason) : String("keine Antwort"));
+    Serial.printf("WLAN-Verbindung gescheitert, Grund %u: %s\n", lastDiscReason, wifiFailText.c_str());
+    return false;
+  }
   msgPasses = 0;
   Serial.printf("Verbunden, IP %s\n", WiFi.localIP().toString().c_str());
   return true;
@@ -274,6 +299,8 @@ String page(const char *tpl) {
   String s(tpl);
   s.replace("%ID%", devId); s.replace("%VER%", FW_VERSION);
   s.replace("%NAME%", devName); s.replace("%HOST%", hostName);
+  String fail = wifiFailText; fail.replace("<", ""); fail.replace(">", "");
+  s.replace("%FAIL%", fail.length() ? "<div class=\"card\" style=\"background:#3a1d1d\"><b>Verbindung hat nicht geklappt</b><p>" + fail + "</p></div>" : "");
   return s;
 }
 String jsonEsc(const String &in) {
