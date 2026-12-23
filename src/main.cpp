@@ -240,7 +240,8 @@ void startSetupMode() {
   WiFi.mode(WIFI_AP_STA);
   WiFi.softAP(apSsid.c_str(), apPass.c_str());
   dns.start(53, "*", WiFi.softAPIP());   // jede Adresse -> Uhr (Einrichtungsseite geht von selbst auf)
-  setMessage("SETUP " + devId, 0xFFB02E, 1000000);
+  // Matrix zeigt, wie das Einrichtungs-WLAN heißt
+  setMessage(devName == "Pixel-Uhr" ? "SETUP " + devId : apSsid, 0xFFB02E, 1000000);
   Serial.printf("Einrichtungs-WLAN: %s  Passwort: %s  Seite: http://%s\n",
                 apSsid.c_str(), apPass.c_str(), WiFi.softAPIP().toString().c_str());
 }

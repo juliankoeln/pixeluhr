@@ -34,8 +34,18 @@ static const char SETUP_HTML[] = R"HTML(<!doctype html><html lang="de"><head><me
 <label for="ssid" class="muted">WLAN-Name</label><input type="text" id="ssid" name="ssid" required>
 <label for="pw" class="muted">Passwort</label><input type="password" id="pw" name="pw">
 <button type="submit">Verbinden</button></form>
+<details class="card"><summary style="cursor:pointer;font-weight:600">Name der Uhr ändern (optional)</summary>
+<div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+<p class="muted">Zum Verschenken: Der Name wird zum WLAN-Namen der Uhr, das Passwort ist der Name klein geschrieben. Ein WLAN musst du dafür nicht eintragen.</p>
+<input type="text" id="nm" maxlength="20" placeholder="z. B. Ava" value="%NAME%">
+<button type="button" class="sec" onclick="saveName()">Name speichern</button>
+<p class="muted" id="nmh"></p></div></details>
 <p class="muted">Gerät %ID% · Version %VER%</p>
 </main><script>
+function saveName(){const n=document.getElementById('nm').value.trim(),h=document.getElementById('nmh');
+ if(n.length<3){h.textContent='Bitte mindestens 3 Zeichen.';return}
+ fetch('/api/set',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'nm='+encodeURIComponent(n)}).then(r=>r.text()).then(()=>{
+ const ss=n=='Pixel-Uhr'?n+'-%ID%':n;h.textContent='Gespeichert. Die Uhr startet neu. Ihr WLAN heißt jetzt „'+ss+'“, Passwort „'+ss.toLowerCase()+'“.'})}
 function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function scan(){document.getElementById('nets').innerHTML='<p class="muted">Suche WLANs …</p>';
 fetch('/api/scan').then(r=>r.json()).then(l=>{let h='';l.forEach(n=>{h+='<button type="button" class="net" data-s="'+esc(n.s)+'"><span>'+esc(n.s)+'</span><span class="muted">'+(n.r>-60?'stark':n.r>-75?'mittel':'schwach')+(n.o?'':' · 🔒')+'</span></button>'});
