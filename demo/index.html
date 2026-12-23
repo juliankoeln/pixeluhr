@@ -48,7 +48,12 @@ canvas{width:100%;background:#050506;border-radius:12px;border:6px solid #1d1e22
 <option value="1">Nach oben schieben</option><option value="2">Nach links schieben</option><option value="3">Überblenden</option><option value="4">Wischen</option><option value="5">Zufällig</option><option value="0">Kein Übergang</option></select>
 </div>
 <div class="card"><label for="b" style="display:flex;justify-content:space-between;font-weight:600">Helligkeit <span class="muted" id="bv"></span></label>
-<input type="range" id="b" min="5" max="100" oninput="bv.textContent=this.value+' %'" onchange="post('/api/set','b='+this.value)"></div>
+<input type="range" id="b" min="5" max="100" oninput="bv.textContent=this.value+' %'" onchange="post('/api/set','b='+this.value)">
+<label class="row"><span style="font-weight:600">Nachtmodus<br><span class="muted" style="font-weight:400" id="nst">nachts automatisch dunkler</span></span><input type="checkbox" class="sw" id="nt" onchange="post('/api/set','nt='+(this.checked?1:0))"></label>
+<div class="two"><label class="muted" style="flex:1">von<input type="time" id="ns" onchange="post('/api/set','ns='+tm(this.value))" style="width:100%;height:50px;border-radius:12px;border:1px solid #2c2d33;background:#111214;color:#F2F2F0;font-size:16px;padding:0 10px"></label>
+<label class="muted" style="flex:1">bis<input type="time" id="ne" onchange="post('/api/set','ne='+tm(this.value))" style="width:100%;height:50px;border-radius:12px;border:1px solid #2c2d33;background:#111214;color:#F2F2F0;font-size:16px;padding:0 10px"></label></div>
+<label for="nb" style="display:flex;justify-content:space-between">Helligkeit nachts <span class="muted" id="nbv"></span></label>
+<input type="range" id="nb" min="0" max="100" oninput="nbv.textContent=this.value==0?'aus':this.value+' %'" onchange="post('/api/set','nb='+this.value)"></div>
 <div class="card">
 <label class="row"><span style="font-weight:600">Automatische Updates<br><span class="muted" style="font-weight:400">sucht nachts um 3 Uhr nach einer neuen Version</span></span><input type="checkbox" class="sw" id="au" onchange="post('/api/update/auto','on='+(this.checked?1:0))"></label>
 <button class="sec" onclick="chk()">Jetzt nach Updates suchen</button>
@@ -70,7 +75,7 @@ canvas{width:100%;background:#050506;border-radius:12px;border:6px solid #1d1e22
 </main><script>{
 // Nachbau der Firmware-Logik im Browser (nur für die Demo-Seite)
 const F={" ": [3, "000000000000000"], "0": [3, "111101101101111"], "1": [3, "010110010010111"], "2": [3, "111001111100111"], "3": [3, "111001111001111"], "4": [3, "101101111001001"], "5": [3, "111100111001111"], "6": [3, "111100111101111"], "7": [3, "111001001010010"], "8": [3, "111101111101111"], "9": [3, "111101111001111"], "A": [3, "010101111101101"], "B": [3, "110101110101110"], "C": [3, "011100100100011"], "D": [3, "110101101101110"], "E": [3, "111100110100111"], "F": [3, "111100110100100"], "G": [3, "011100101101011"], "H": [3, "101101111101101"], "I": [3, "111010010010111"], "J": [3, "001001001101010"], "K": [3, "101101110101101"], "L": [3, "100100100100111"], "M": [3, "101111111101101"], "N": [3, "110101101101101"], "O": [3, "010101101101010"], "P": [3, "110101110100100"], "Q": [3, "010101101110011"], "R": [3, "110101110101101"], "S": [3, "011100010001110"], "T": [3, "111010010010010"], "U": [3, "101101101101111"], "V": [3, "101101101101010"], "W": [3, "101101111111101"], "X": [3, "101101010101101"], "Y": [3, "101101010010010"], "Z": [3, "111001010100111"], ":": [1, "01010"], ".": [1, "00001"], ",": [1, "00011"], "!": [1, "11101"], "'": [1, "11000"], "?": [3, "111001011000010"], "-": [3, "000000111000000"], "+": [3, "000010111010000"], "/": [3, "001001010100100"], "%": [3, "101001010100101"], "=": [3, "000111000111000"], "(": [2, "0110101001"], ")": [2, "1001010110"], "Ä": [3, "101010101111101"], "Ö": [3, "101000111101111"], "Ü": [3, "101000101101111"], "ß": [3, "110101110101110"], "°": [2, "1111000000"]},W=32,H=8,TRANS=450,HOLD=1200;
-const st={b:40,t:'Willkommen zu Hause!',tc:'FFB02E',cc:'F2F2F0',tx:1,msg:null,x:W,passes:0,start:0,last:0,hold:0,clockSince:Date.now(),au:true,os:'',nm:'Pixel-Uhr',wasMsg:false,trans:0,tStart:0};
+const st={b:40,t:'Willkommen zu Hause!',tc:'FFB02E',cc:'F2F2F0',tx:1,msg:null,x:W,passes:0,start:0,last:0,hold:0,clockSince:Date.now(),au:true,os:'',nt:true,ns:1320,ne:420,nb:10,nm:'Pixel-Uhr',wasMsg:false,trans:0,tStart:0};
 let fb=new Array(W*H).fill(0),shown=fb.slice(),prev=fb.slice();
 const hex=h=>parseInt(h,16);
 const glyph=c=>{c=c.toUpperCase();return F[c]||F['?']};
@@ -138,8 +143,8 @@ const q=b=>Object.fromEntries(new URLSearchParams(b||''));
 const ok=v=>Promise.resolve(new Response(typeof v=='string'?v:JSON.stringify(v)));
 window.fetch=(u,o={})=>{const a=q(o.body);
  if(u=='/api/frame')return ok(frame());
- if(u=='/api/info')return ok({ssid:'Zuhause',rssi:-58,ip:'192.168.178.210',ver:'0.5.0',b:st.b,t:st.t,tc:st.tc,tr:true,cc:st.cc,tx:st.tx,hs:G.high,au:st.au,os:st.os,nm:st.nm});
- if(u=='/api/set'){if(a.b)st.b=+a.b;if(a.cc)st.cc=a.cc;if(a.tx!=null)st.tx=+a.tx;if(a.nm){st.nm=a.nm;document.querySelector('h1').textContent=a.nm;document.getElementById('nmh').textContent='Gespeichert (Demo). Auf der echten Uhr startet sie jetzt neu.';return ok('ok')}return ok('ok')}
+ if(u=='/api/info')return ok({ssid:'Zuhause',rssi:-58,ip:'192.168.178.210',ver:'0.6.0',b:st.b,t:st.t,tc:st.tc,tr:true,cc:st.cc,tx:st.tx,hs:G.high,nt:st.nt,ns:st.ns,ne:st.ne,nb:st.nb,night:false,au:st.au,os:st.os,nm:st.nm});
+ if(u=='/api/set'){if(a.b)st.b=+a.b;if(a.cc)st.cc=a.cc;if(a.tx!=null)st.tx=+a.tx;if(a.nt!=null)st.nt=a.nt!='0';if(a.ns)st.ns=+a.ns;if(a.ne)st.ne=+a.ne;if(a.nb!=null)st.nb=+a.nb;if(a.nm){st.nm=a.nm;document.querySelector('h1').textContent=a.nm;document.getElementById('nmh').textContent='Gespeichert (Demo). Auf der echten Uhr startet sie jetzt neu.';return ok('ok')}return ok('ok')}
  if(u=='/api/text'){const t=(a.t||'').trim();if(a.r!='0'||!t){st.t=t;st.tc=a.c}
   if(t)setMsg(t,a.c,1);else st.passes=0;st.clockSince=Date.now();return ok('ok')}
  if(u=='/api/game'){if(a.a=='stop')G.s=0;else gTap();return ok({s:G.s,p:G.score,h:G.high})}
@@ -173,6 +178,8 @@ function poll(){if(Date.now()-gameOn<35000){setTimeout(poll,500);return}fetch('/
 function game(a){gameOn=a=='stop'?0:Date.now();return post('/api/game','a='+a).then(r=>r.json()).then(g=>{gp.textContent='Punkte: '+g.p;gh.textContent='Rekord: '+g.h}).catch(()=>{})}
 jump.addEventListener('pointerdown',e=>{e.preventDefault();game('tap')});
 document.addEventListener('keydown',e=>{if(e.code=='Space'&&document.activeElement.tagName!='INPUT'){e.preventDefault();game('tap')}});
+function tm(v){const[h,m]=v.split(':');return h*60+ +m}
+function hm(n){return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
 function stat(){fetch('/api/info').then(r=>r.json()).then(i=>{os.textContent=i.os;if(i.os.startsWith('Suche'))setTimeout(stat,2000)}).catch(()=>{os.textContent='Uhr startet neu …';setTimeout(stat,3000)})}
 function chk(){os.textContent='Suche …';post('/api/update/check','').then(()=>setTimeout(stat,2000))}
 function upl(){const f=uf.files[0];if(!f){os.textContent='Bitte zuerst eine Datei wählen.';return}
@@ -183,7 +190,7 @@ function nmHint(){const n=nm.value.trim()||'Pixel-Uhr';const ss=n=='Pixel-Uhr'?n
 nm.oninput=nmHint;
 function saveName(){const n=nm.value.trim();if(n.length<3){nmh.textContent='Bitte mindestens 3 Zeichen.';return}
  post('/api/set','nm='+encodeURIComponent(n)).then(r=>r.text()).then(h=>{if(h&&h!='ok'){nmh.textContent='Gespeichert. Die Uhr startet neu und ist gleich unter http://'+h+'.local erreichbar.';setTimeout(()=>location.href='http://'+h+'.local/',6000)}})}
-fetch('/api/info').then(r=>r.json()).then(i=>{au.checked=i.au;gh.textContent='Rekord: '+i.hs;nm.value=i.nm;nmHint();tx.value=i.tx;os.textContent=i.os;b.value=i.b;bv.textContent=i.b+' %';saved=i.t;txt.value=i.t;tc=i.tc;markT(i.tc);markC(i.cc);showCur();
+fetch('/api/info').then(r=>r.json()).then(i=>{au.checked=i.au;nt.checked=i.nt;ns.value=hm(i.ns);ne.value=hm(i.ne);nb.value=i.nb;nbv.textContent=i.nb==0?'aus':i.nb+' %';if(i.night)nst.textContent='gerade aktiv';gh.textContent='Rekord: '+i.hs;nm.value=i.nm;nmHint();tx.value=i.tx;os.textContent=i.os;b.value=i.b;bv.textContent=i.b+' %';saved=i.t;txt.value=i.t;tc=i.tc;markT(i.tc);markC(i.cc);showCur();
  info.textContent='WLAN „'+i.ssid+'“ · Signal '+i.rssi+' dBm · IP '+i.ip+' · Version '+i.ver});
 poll();
 </script></body></html>

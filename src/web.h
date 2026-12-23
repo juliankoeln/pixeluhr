@@ -94,7 +94,12 @@ static const char MAIN_HTML[] = R"HTML(<!doctype html><html lang="de"><head><met
 <option value="1">Nach oben schieben</option><option value="2">Nach links schieben</option><option value="3">Überblenden</option><option value="4">Wischen</option><option value="5">Zufällig</option><option value="0">Kein Übergang</option></select>
 </div>
 <div class="card"><label for="b" style="display:flex;justify-content:space-between;font-weight:600">Helligkeit <span class="muted" id="bv"></span></label>
-<input type="range" id="b" min="5" max="100" oninput="bv.textContent=this.value+' %'" onchange="post('/api/set','b='+this.value)"></div>
+<input type="range" id="b" min="5" max="100" oninput="bv.textContent=this.value+' %'" onchange="post('/api/set','b='+this.value)">
+<label class="row"><span style="font-weight:600">Nachtmodus<br><span class="muted" style="font-weight:400" id="nst">nachts automatisch dunkler</span></span><input type="checkbox" class="sw" id="nt" onchange="post('/api/set','nt='+(this.checked?1:0))"></label>
+<div class="two"><label class="muted" style="flex:1">von<input type="time" id="ns" onchange="post('/api/set','ns='+tm(this.value))" style="width:100%;height:50px;border-radius:12px;border:1px solid #2c2d33;background:#111214;color:#F2F2F0;font-size:16px;padding:0 10px"></label>
+<label class="muted" style="flex:1">bis<input type="time" id="ne" onchange="post('/api/set','ne='+tm(this.value))" style="width:100%;height:50px;border-radius:12px;border:1px solid #2c2d33;background:#111214;color:#F2F2F0;font-size:16px;padding:0 10px"></label></div>
+<label for="nb" style="display:flex;justify-content:space-between">Helligkeit nachts <span class="muted" id="nbv"></span></label>
+<input type="range" id="nb" min="0" max="100" oninput="nbv.textContent=this.value==0?'aus':this.value+' %'" onchange="post('/api/set','nb='+this.value)"></div>
 <div class="card">
 <label class="row"><span style="font-weight:600">Automatische Updates<br><span class="muted" style="font-weight:400">sucht nachts um 3 Uhr nach einer neuen Version</span></span><input type="checkbox" class="sw" id="au" onchange="post('/api/update/auto','on='+(this.checked?1:0))"></label>
 <button class="sec" onclick="chk()">Jetzt nach Updates suchen</button>
@@ -138,6 +143,8 @@ function poll(){if(Date.now()-gameOn<35000){setTimeout(poll,500);return}fetch('/
 function game(a){gameOn=a=='stop'?0:Date.now();return post('/api/game','a='+a).then(r=>r.json()).then(g=>{gp.textContent='Punkte: '+g.p;gh.textContent='Rekord: '+g.h}).catch(()=>{})}
 jump.addEventListener('pointerdown',e=>{e.preventDefault();game('tap')});
 document.addEventListener('keydown',e=>{if(e.code=='Space'&&document.activeElement.tagName!='INPUT'){e.preventDefault();game('tap')}});
+function tm(v){const[h,m]=v.split(':');return h*60+ +m}
+function hm(n){return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
 function stat(){fetch('/api/info').then(r=>r.json()).then(i=>{os.textContent=i.os;if(i.os.startsWith('Suche'))setTimeout(stat,2000)}).catch(()=>{os.textContent='Uhr startet neu …';setTimeout(stat,3000)})}
 function chk(){os.textContent='Suche …';post('/api/update/check','').then(()=>setTimeout(stat,2000))}
 function upl(){const f=uf.files[0];if(!f){os.textContent='Bitte zuerst eine Datei wählen.';return}
@@ -148,7 +155,7 @@ function nmHint(){const n=nm.value.trim()||'Pixel-Uhr';const ss=n=='Pixel-Uhr'?n
 nm.oninput=nmHint;
 function saveName(){const n=nm.value.trim();if(n.length<3){nmh.textContent='Bitte mindestens 3 Zeichen.';return}
  post('/api/set','nm='+encodeURIComponent(n)).then(r=>r.text()).then(h=>{if(h&&h!='ok'){nmh.textContent='Gespeichert. Die Uhr startet neu und ist gleich unter http://'+h+'.local erreichbar.';setTimeout(()=>location.href='http://'+h+'.local/',6000)}})}
-fetch('/api/info').then(r=>r.json()).then(i=>{au.checked=i.au;gh.textContent='Rekord: '+i.hs;nm.value=i.nm;nmHint();tx.value=i.tx;os.textContent=i.os;b.value=i.b;bv.textContent=i.b+' %';saved=i.t;txt.value=i.t;tc=i.tc;markT(i.tc);markC(i.cc);showCur();
+fetch('/api/info').then(r=>r.json()).then(i=>{au.checked=i.au;nt.checked=i.nt;ns.value=hm(i.ns);ne.value=hm(i.ne);nb.value=i.nb;nbv.textContent=i.nb==0?'aus':i.nb+' %';if(i.night)nst.textContent='gerade aktiv';gh.textContent='Rekord: '+i.hs;nm.value=i.nm;nmHint();tx.value=i.tx;os.textContent=i.os;b.value=i.b;bv.textContent=i.b+' %';saved=i.t;txt.value=i.t;tc=i.tc;markT(i.tc);markC(i.cc);showCur();
  info.textContent='WLAN „'+i.ssid+'“ · Signal '+i.rssi+' dBm · IP '+i.ip+' · Version '+i.ver});
 poll();
 </script></body></html>)HTML";

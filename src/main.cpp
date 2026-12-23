@@ -66,6 +66,22 @@ void applyName() {
   while (apPass.length() < 8) apPass += "0";   // WLAN-Passwörter brauchen mindestens 8 Zeichen
 }
 int brightness = 40;         // Prozent
+// Nachtmodus: zwischen nightStart und nightEnd (Minuten ab Mitternacht) gilt nightBright
+bool nightOn = true;
+int nightStart = 22 * 60, nightEnd = 7 * 60, nightBright = 10;
+bool forceDay = false;       // z. B. während eines Spiels
+
+bool isNight() {
+  if (!nightOn || forceDay) return false;
+  static uint32_t last = 0; static bool cached = false;
+  if (millis() - last < 1000 && last) return cached;
+  last = millis();
+  struct tm t;
+  if (!getLocalTime(&t, 0) || t.tm_year < 120) return cached = false;
+  int m = t.tm_hour * 60 + t.tm_min;
+  cached = nightStart <= nightEnd ? (m >= nightStart && m < nightEnd) : (m >= nightStart || m < nightEnd);
+  return cached;
+}
 
 // Laufende Anzeige (Text oder Statusmeldung)
 uint16_t msgGlyphs[160];
@@ -127,7 +143,8 @@ void show() {
       uint32_t c = fb[y][x];
       strip.setPixelColor(ledIndex(x, y), (c >> 16) & 255, (c >> 8) & 255, c & 255);
     }
-  strip.setBrightness(map(brightness, 0, 100, 0, MAX_BRIGHT));
+  int b = isNight() ? nightBright : brightness;
+  strip.setBrightness(map(b, 0, 100, 0, MAX_BRIGHT));
   strip.show();
 }
 
@@ -350,7 +367,8 @@ void setupRoutes() {
     String j = "{\"ssid\":\"" + jsonEsc(WiFi.SSID()) + "\",\"rssi\":" + WiFi.RSSI() +
                ",\"ip\":\"" + WiFi.localIP().toString() + "\",\"ver\":\"" FW_VERSION "\",\"b\":" + brightness +
                ",\"t\":\"" + jsonEsc(myText) + "\",\"tc\":\"" + hex6(myColor) + "\",\"tr\":" + (myRepeat ? "true" : "false") +
-               ",\"cc\":\"" + hex6(clockColor) + "\",\"tx\":" + transSetting + ",\"nm\":\"" + jsonEsc(devName) + "\",\"host\":\"" + hostName + "\"" + ",\"hs\":" + gHigh + ",\"au\":" + (autoUpdate ? "true" : "false") +
+               ",\"cc\":\"" + hex6(clockColor) + "\",\"tx\":" + transSetting + ",\"nm\":\"" + jsonEsc(devName) + "\",\"host\":\"" + hostName + "\"" + ",\"hs\":" + gHigh + ",\"nt\":" + (nightOn ? "true" : "false") + ",\"ns\":" + nightStart +
+               ",\"ne\":" + nightEnd + ",\"nb\":" + nightBright + ",\"night\":" + (isNight() ? "true" : "false") + ",\"au\":" + (autoUpdate ? "true" : "false") +
                ",\"os\":\"" + jsonEsc(otaStatus) + "\"}";
     server.send(200, "application/json", j);
   });
@@ -369,6 +387,10 @@ void setupRoutes() {
         return;
       }
     }
+    if (server.hasArg("nt")) { nightOn = server.arg("nt") != "0"; prefs.putBool("nt", nightOn); }
+    if (server.hasArg("ns")) { nightStart = constrain(server.arg("ns").toInt(), 0, 1439); prefs.putInt("ns", nightStart); }
+    if (server.hasArg("ne")) { nightEnd = constrain(server.arg("ne").toInt(), 0, 1439); prefs.putInt("ne", nightEnd); }
+    if (server.hasArg("nb")) { nightBright = constrain(server.arg("nb").toInt(), 0, 100); prefs.putInt("nb", nightBright); }
     if (server.hasArg("tx")) { transSetting = constrain(server.arg("tx").toInt(), 0, (int)T_RANDOM); prefs.putUChar("tx", transSetting); }
     if (server.hasArg("cc")) { clockColor = parseHex(server.arg("cc"), clockColor); prefs.putUInt("cc", clockColor); }
     prefs.end();
@@ -439,7 +461,10 @@ void setup() {
   applyName();
 
   prefs.begin("cfg", true); brightness = prefs.getInt("b", 40); autoUpdate = prefs.getBool("au", true);
-  transSetting = prefs.getUChar("tx", T_SLIDE_UP); prefs.end();
+  transSetting = prefs.getUChar("tx", T_SLIDE_UP);
+  nightOn = prefs.getBool("nt", true); nightStart = prefs.getInt("ns", 22 * 60);
+  nightEnd = prefs.getInt("ne", 7 * 60); nightBright = prefs.getInt("nb", 10);
+  prefs.end();
   loadText();
   gameLoadHigh();
   Serial.printf("\nPixel-Uhr %s, Gerät %s\n", FW_VERSION, devId.c_str());
@@ -473,6 +498,7 @@ void loop() {
   if (millis() - lastFrame >= 20) {
     lastFrame = millis();
     clearFb();
+    forceDay = gState != G_OFF;            // beim Spielen normale Helligkeit, auch nachts
     if (gState != G_OFF) {                 // Spiel läuft: nur das Spiel zeigen
       gameFrame();
       memcpy(shownFb, fb, sizeof(fb));
