@@ -333,7 +333,24 @@ String jsonEsc(const String &in) {
   String o; for (char c : in) { if (c == '"' || c == '\\') o += '\\'; if ((uint8_t)c >= 0x20) o += c; } return o;
 }
 
+#include "weather.h"
+
+// Bestenliste: die Webseite verwaltet sie, die Uhr hebt sie nur auf (damit alle Handys dieselbe sehen)
+void setupBoardRoutes() {
+  server.on("/api/board", HTTP_GET, [] {
+    prefs.begin("cfg", true); String b = prefs.getString("bd", "{}"); prefs.end();
+    server.send(200, "application/json", b);
+  });
+  server.on("/api/board", HTTP_POST, [] {
+    String b = server.arg("b");
+    if (b.length() > 1800 || !b.startsWith("{")) { server.send(400, "text/plain", "zu lang"); return; }
+    prefs.begin("cfg", false); prefs.putString("bd", b); prefs.end();
+    server.send(200, "text/plain", "ok");
+  });
+}
+
 void setupRoutes() {
+  setupBoardRoutes();
   server.on("/qr.js", [] { server.sendHeader("Cache-Control", "max-age=604800"); server.send(200, "application/javascript", QR_JS); });
   server.on("/style.css", [] { server.sendHeader("Cache-Control", "max-age=86400"); server.send(200, "text/css", CSS); });
 
@@ -377,7 +394,7 @@ void setupRoutes() {
                ",\"t\":\"" + jsonEsc(myText) + "\",\"tc\":\"" + hex6(myColor) + "\",\"tr\":" + (myRepeat ? "true" : "false") +
                ",\"cc\":\"" + hex6(clockColor) + "\",\"tx\":" + transSetting + ",\"nm\":\"" + jsonEsc(devName) + "\",\"host\":\"" + hostName + "\"" + ",\"hs\":" + gHigh + ",\"nt\":" + (nightOn ? "true" : "false") + ",\"ns\":" + nightStart +
                ",\"ne\":" + nightEnd + ",\"nb\":" + nightBright + ",\"night\":" + (isNight() ? "true" : "false") + ",\"au\":" + (autoUpdate ? "true" : "false") +
-               ",\"os\":\"" + jsonEsc(otaStatus) + "\"}";
+               ",\"os\":\"" + jsonEsc(otaStatus) + "\"" + wxJson() + "}";
     server.send(200, "application/json", j);
   });
   server.on("/api/set", HTTP_POST, [] {
@@ -401,6 +418,7 @@ void setupRoutes() {
     if (server.hasArg("nb")) { nightBright = constrain(server.arg("nb").toInt(), 0, 100); prefs.putInt("nb", nightBright); }
     if (server.hasArg("tx")) { transSetting = constrain(server.arg("tx").toInt(), 0, (int)T_RANDOM); prefs.putUChar("tx", transSetting); }
     if (server.hasArg("cc")) { clockColor = parseHex(server.arg("cc"), clockColor); prefs.putUInt("cc", clockColor); }
+    wxSetArgs();
     prefs.end();
     server.send(200, "text/plain", "ok");
   });
@@ -476,6 +494,7 @@ void setup() {
   prefs.end();
   loadText();
   gameLoadHigh();
+  wxLoad();
   Serial.printf("\nPixel-Uhr %s, Gerät %s\n", FW_VERSION, devId.c_str());
 
   if (!connectHome()) startSetupMode();
@@ -493,6 +512,7 @@ void loop() {
   checkResetButton();
   bootOk();
   if (!setupMode) otaLoop((uint8_t)(ESP.getEfuseMac() >> 40) % 60);   // jede Uhr fragt zu einer anderen Minute
+  if (!setupMode) wxLoop(gState != G_OFF || pState != P_OFF || msgPasses > 0);
 
   // WLAN weg? Nach 60 s wieder Einrichtungs-WLAN aufmachen
   static uint32_t lost = 0;
@@ -521,8 +541,11 @@ void loop() {
     else {
       drawClock();
       // Gespeicherter Text kommt alle CLOCK_SECONDS wieder (nicht im Einrichtungsmodus)
-      if (!setupMode && myRepeat && myText.length() && millis() - clockSince > CLOCK_SECONDS * 1000UL)
-        setMessage(myText, myColor, 1);
+      // dazwischen höchstens alle 30 s die Temperatur
+      if (!setupMode && millis() - clockSince > CLOCK_SECONDS * 1000UL) {
+        if (wxOn && wxOk && millis() - wxShownAt > WX_SHOW_MS) { wxShownAt = millis(); setMessage(wxText(), wxColor(), 1); }
+        else if (myRepeat && myText.length()) setMessage(myText, myColor, 1);
+      }
     }
     applyTransition();
     memcpy(shownFb, fb, sizeof(fb));

@@ -14,7 +14,7 @@ int8_t pDir[2] = {0, 0};          // -1 hoch, 0 still, 1 runter
 float pBx, pBy, pVx, pVy;
 int pScore[2] = {0, 0};
 int pLastWinner = 0;
-uint32_t pSince = 0, pLastInput = 0, pHumanRight = 0;
+uint32_t pSince = 0, pLastInput = 0, pHumanRight = 0, pJoinMsg = 0;   // pJoinMsg: bis wann "SPIELER 2!" steht
 
 void pongStopFromRunner() { pState = P_OFF; }
 
@@ -83,6 +83,10 @@ void pongFrame() {
   uint32_t now = millis();
   if (pDir[0] || pDir[1]) pLastInput = now;   // Knopf wird gerade gehalten
   if (now - pLastInput > P_IDLE_MS) { pState = P_OFF; return; }
+  if (pJoinMsg && (int32_t)(pJoinMsg - now) > 0) {   // kurz zeigen, dass jemand dazugekommen ist
+    drawStr("DUELL!", (W - strWidth("DUELL!")) / 2, 1, 0xFF7EB6);
+    return;
+  }
   switch (pState) {
     case P_SERVE:
       pongMovePads(); pongDrawField();
@@ -120,8 +124,18 @@ void setupPongRoutes() {
   server.on("/api/pong", HTTP_POST, [] {
     String a = server.arg("a");
     int p = server.arg("p") == "2" ? 1 : 0;
-    pLastInput = millis();
-    if (p == 1) pHumanRight = millis();
+    if (a == "hb") {                      // Controller rechts ist noch offen (zählt nicht als Tipp)
+      if (p == 1 && pState != P_OFF) pHumanRight = millis();
+    } else if (a == "join") {             // Spieler 2 öffnet den Controller
+      if (pState == P_OFF) { gState = G_OFF; pongStart(); }
+      if (p == 1) { if (!pongRightIsHuman()) pJoinMsg = millis() + 1800; pHumanRight = millis(); }
+      pLastInput = millis();
+    } else if (a == "leave") {            // Spieler 2 hört auf: die Uhr übernimmt rechts
+      if (p == 1) pHumanRight = 0;
+    } else {
+      pLastInput = millis();
+      if (p == 1) pHumanRight = millis();
+    }
     if (a == "stop") pState = P_OFF;
     else if (a == "start") { gState = G_OFF; pongStart(); }
     else if (a == "dir") {
@@ -134,6 +148,6 @@ void setupPongRoutes() {
       pDir[p] = 0;
     }
     server.send(200, "application/json",
-                "{\"s\":" + String((int)pState) + ",\"l\":" + pScore[0] + ",\"r\":" + pScore[1] + "}");
+                "{\"s\":" + String((int)pState) + ",\"l\":" + pScore[0] + ",\"r\":" + pScore[1] + ",\"h\":" + (pongRightIsHuman() ? 1 : 0) + "}");
   });
 }

@@ -134,6 +134,7 @@ void setupGameRoutes() {
   server.on("/api/game", HTTP_POST, [] {
     String a = server.arg("a");
     if (a == "stop") gState = G_OFF;
+    else if (a == "st") { }   // nur Stand abfragen (Bestenliste auf der Seite)
     else if (a == "open") { if (gState == G_OFF) { gameReset(); gState = G_READY; gLastInput = millis(); } }
     else { pongStopFromRunner(); gameTap(); }
     server.send(200, "application/json",

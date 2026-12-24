@@ -1,7 +1,7 @@
 {
 // Nachbau der Firmware-Logik im Browser (nur für die Demo-Seite)
 const F=__FONT__,W=32,H=8,TRANS=450,HOLD=1200;
-const st={b:40,t:'Willkommen zu Hause!',tc:'FFB02E',cc:'F2F2F0',tx:1,msg:null,x:W,passes:0,start:0,last:0,hold:0,clockSince:Date.now(),au:true,os:'',nt:true,ns:1320,ne:420,nb:10,nm:'Pixel-Uhr',wasMsg:false,trans:0,tStart:0};
+const st={b:40,t:'Willkommen zu Hause!',tc:'FFB02E',cc:'F2F2F0',tx:1,msg:null,x:W,passes:0,start:0,last:0,hold:0,clockSince:Date.now(),au:true,os:'',nt:true,ns:1320,ne:420,nb:10,nm:'Pixel-Uhr',wo:true,wn:'Köln',wt:3.4,wShown:0,board:'{"r":{"Ava":23,"Julian":17},"p":{"Ava":2,"Uhr":1}}',wasMsg:false,trans:0,tStart:0};
 let fb=new Array(W*H).fill(0),shown=fb.slice(),prev=fb.slice();
 const hex=h=>parseInt(h,16);
 const glyph=c=>{c=c.toUpperCase();return F[c]||F['?']};
@@ -51,7 +51,7 @@ function pStep(){pPads();if(P.s!=2)return;P.bx+=P.vx;P.by+=P.vy;
  if(P.vx<0&&P.bx<=1){if(pHit(0))P.bx=1;else if(P.bx<-0.5){P.sc[1]++;P.lw=1;P.s=3;P.since=Date.now()}}
  else if(P.vx>0&&P.bx>=W-2){if(pHit(1))P.bx=W-2;else if(P.bx>W-0.5){P.sc[0]++;P.lw=0;P.s=3;P.since=Date.now()}}}
 function pField(){for(let y=0;y<H;y+=2)px(W/2,y,0x202020);for(let k=0;k<3;k++){px(0,Math.round(P.pad[0])+k,0x7CC4FF);px(W-1,Math.round(P.pad[1])+k,pHuman()?0xFF7EB6:0xFFB02E)}}
-function pFrame(){const now=Date.now();if(P.dir[0]||P.dir[1])P.last=now;if(now-P.last>20000){P.s=0;return}
+function pFrame(){const now=Date.now();if(P.dir[0]||P.dir[1])P.last=now;if(now-P.last>20000){P.s=0;return}if(P.jm&&P.jm>now){text('DUELL!',(W-tw('DUELL!'))>>1,1,'FF7EB6');return}
  if(P.s==1){pPads();pField();if(Math.floor(now/200)%2)px(Math.round(P.bx),Math.round(P.by),0xF2F2F0);if(now-P.since>1000)P.s=2}
  else if(P.s==2){pStep();pField();px(Math.round(P.bx),Math.round(P.by),0xF2F2F0)}
  else if(P.s==3){const t=P.sc[0]+':'+P.sc[1];text(t,(W-tw(t))>>1,1,P.lw?'FF7EB6':'7CC4FF');if(now-P.since>1500){if(P.sc[0]>=5||P.sc[1]>=5){P.s=4;P.since=now}else pServe(P.lw==0?1:0)}}
@@ -70,7 +70,7 @@ function frame(){
   const colon=d.getSeconds()%2==0,s=hh+':'+mm,x=(W-tw(s))>>1;
   if(colon)text(s,x,1,st.cc);else{text(hh,x,1,st.cc);text(mm,x+tw(hh)+3,1,st.cc)}
   const today=(d.getDay()+6)%7;for(let i=0;i<7;i++)for(let k=0;k<3;k++)px(2+i*4+k,7,i==today?0xFFB02E:0x303030);
-  if(st.t&&now-st.clockSince>10000)setMsg(st.t,st.tc,1)}
+  if(now-st.clockSince>10000){if(st.wo&&st.wn&&now-st.wShown>30000){st.wShown=now;const t=Math.round(st.wt);setMsg(t+'°C',t<=5?'7CC4FF':t>=20?'FFB02E':'F2F2F0',1)}else if(st.t)setMsg(st.t,st.tc,1)}}
  if(st.trans){const el=now-st.tStart;
   if(el>=TRANS)st.trans=0;
   else{let t=Math.floor(el*256/TRANS);t=t<128?Math.floor(t*t/128):256-Math.floor((256-t)*(256-t)/128);
@@ -90,14 +90,20 @@ const q=b=>Object.fromEntries(new URLSearchParams(b||''));
 const ok=v=>Promise.resolve(new Response(typeof v=='string'?v:JSON.stringify(v)));
 window.fetch=(u,o={})=>{const a=q(o.body);
  if(u=='/api/frame')return ok(frame());
- if(u=='/api/info')return ok({ssid:'Zuhause',rssi:-58,ip:'192.168.178.210',ver:'0.6.0',b:st.b,t:st.t,tc:st.tc,tr:true,cc:st.cc,tx:st.tx,hs:G.high,nt:st.nt,ns:st.ns,ne:st.ne,nb:st.nb,night:false,au:st.au,os:st.os,nm:st.nm});
- if(u=='/api/set'){if(a.b)st.b=+a.b;if(a.cc)st.cc=a.cc;if(a.tx!=null)st.tx=+a.tx;if(a.nt!=null)st.nt=a.nt!='0';if(a.ns)st.ns=+a.ns;if(a.ne)st.ne=+a.ne;if(a.nb!=null)st.nb=+a.nb;if(a.nm){st.nm=a.nm;document.querySelector('h1').textContent=a.nm;document.getElementById('nmh').textContent='Gespeichert (Demo). Auf der echten Uhr startet sie jetzt neu.';return ok('ok')}return ok('ok')}
+ if(u=='/api/info')return ok({ssid:'Zuhause',rssi:-58,ip:'192.168.178.210',ver:'0.7.0',b:st.b,t:st.t,tc:st.tc,tr:true,cc:st.cc,tx:st.tx,hs:G.high,nt:st.nt,ns:st.ns,ne:st.ne,nb:st.nb,night:false,au:st.au,os:st.os,nm:st.nm,wo:st.wo,wn:st.wn,wt:st.wn?st.wt:null,ws:''});
+ if(u=='/api/set'){if(a.b)st.b=+a.b;if(a.cc)st.cc=a.cc;if(a.tx!=null)st.tx=+a.tx;if(a.nt!=null)st.nt=a.nt!='0';if(a.ns)st.ns=+a.ns;if(a.ne)st.ne=+a.ne;if(a.nb!=null)st.nb=+a.nb;if(a.wo!=null)st.wo=a.wo!='0';if(a.wla){st.wn=a.wn;st.wt=Math.round((Math.random()*14-3)*10)/10}if(a.nm){st.nm=a.nm;document.querySelector('h1').textContent=a.nm;document.getElementById('nmh').textContent='Gespeichert (Demo). Auf der echten Uhr startet sie jetzt neu.';return ok('ok')}return ok('ok')}
  if(u=='/api/text'){const t=(a.t||'').trim();if(a.r!='0'||!t){st.t=t;st.tc=a.c}
   if(t)setMsg(t,a.c,1);else st.passes=0;st.clockSince=Date.now();return ok('ok')}
- if(u=='/api/pong'){const p=a.p=='2'?1:0;P.last=Date.now();if(p==1)P.hr=Date.now();
+ if(u.startsWith('https://geocoding')){const n=decodeURIComponent(u.split('name=')[1]||'');return ok({results:[{name:n.charAt(0).toUpperCase()+n.slice(1),admin1:'Nordrhein-Westfalen',country_code:'DE',latitude:50.94,longitude:6.96}]})}
+ if(u=='/api/board'){if(o.method=='POST')st.board=a.b;return ok(JSON.parse(st.board))}
+ if(u=='/api/pong'){const p=a.p=='2'?1:0;
+  if(a.a=='hb'){if(p==1&&P.s)P.hr=Date.now();return ok({s:P.s,l:P.sc[0],r:P.sc[1],h:pHuman()?1:0})}
+  if(a.a=='leave'){if(p==1)P.hr=0;return ok({s:P.s,l:P.sc[0],r:P.sc[1],h:0})}
+  if(a.a=='join'){if(!P.s){G.s=0;pStart()}if(p==1){if(!pHuman())P.jm=Date.now()+1800;P.hr=Date.now()}P.last=Date.now();return ok({s:P.s,l:P.sc[0],r:P.sc[1],h:1})}
+  P.last=Date.now();if(p==1)P.hr=Date.now();
   if(a.a=='stop')P.s=0;else if(a.a=='start'){G.s=0;pStart()}else if(a.a=='dir'){if(!P.s){G.s=0;pStart()}if(P.s==4&&a.d!='0')pStart();P.pad[p]=Math.max(0,Math.min(H-3,P.pad[p]+Math.max(-1,Math.min(1,+a.d))));P.dir[p]=0;P.last=Date.now()}
-  return ok({s:P.s,l:P.sc[0],r:P.sc[1]})}
- if(u=='/api/game'){if(a.a=='stop')G.s=0;else{P.s=0;gTap()}return ok({s:G.s,p:G.score,h:G.high})}
+  return ok({s:P.s,l:P.sc[0],r:P.sc[1],h:pHuman()?1:0})}
+ if(u=='/api/game'){if(a.a=='stop')G.s=0;else if(a.a=='st'){}else if(a.a=='open'){if(!G.s){P.s=0;gTap()}}else{P.s=0;gTap()}return ok({s:G.s,p:G.score,h:G.high})}
  if(u=='/api/update/check'){st.os='Aktuell, keine neuere Version';return ok('ok')}
  if(u=='/api/update/auto'){st.au=a.on!='0';return ok('ok')}
  return ok('ok')};
