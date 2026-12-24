@@ -95,6 +95,7 @@ window.fetch=(u,o={})=>{const a=q(o.body);
  if(u=='/api/text'){const t=(a.t||'').trim();if(a.r!='0'||!t){st.t=t;st.tc=a.c}
   if(t)setMsg(t,a.c,1);else st.passes=0;st.clockSince=Date.now();return ok('ok')}
  if(u.startsWith('https://geocoding')){const n=decodeURIComponent(u.split('name=')[1]||'');return ok({results:[{name:n.charAt(0).toUpperCase()+n.slice(1),admin1:'Nordrhein-Westfalen',country_code:'DE',latitude:50.94,longitude:6.96}]})}
+ if(u=='/api/factory'){return ok('ok')}
  if(u=='/api/board'){if(o.method=='POST')st.board=a.b;return ok(JSON.parse(st.board))}
  if(u=='/api/pong'){const p=a.p=='2'?1:0;
   if(a.a=='hb'){if(p==1&&P.s)P.hr=Date.now();return ok({s:P.s,l:P.sc[0],r:P.sc[1],h:pHuman()?1:0})}

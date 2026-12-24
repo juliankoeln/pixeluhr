@@ -442,6 +442,13 @@ void setupRoutes() {
     if (t.length()) setMessage(t, parseHex(server.arg("c"), 0xFFB02E), 2);
     server.send(200, "text/plain", "ok");
   });
+  // Werkseinstellungen: alles löschen (Text, Farben, Rekorde, Bestenliste, Wetter, WLAN), nur der Name bleibt
+  server.on("/api/factory", HTTP_POST, [] {
+    server.send(200, "text/plain", "ok");
+    prefs.begin("cfg", false); String n = prefs.getString("nm", ""); prefs.clear(); if (n.length()) prefs.putString("nm", n); prefs.end();
+    prefs.begin("wifi", false); prefs.clear(); prefs.end();
+    delay(500); ESP.restart();
+  });
   server.on("/api/reset", HTTP_POST, [] {
     server.send(200, "text/plain", "ok");
     prefs.begin("wifi", false); prefs.clear(); prefs.end();

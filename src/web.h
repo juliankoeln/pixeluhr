@@ -147,7 +147,9 @@ static const char MAIN_HTML[] = R"HTML(<!doctype html><html lang="de"><head><met
 <button class="sec" onclick="saveName()">Name speichern</button>
 </div>
 <div class="card"><p class="muted" id="info"></p>
-<button class="sec" onclick="if(confirm('WLAN-Daten löschen und neu einrichten?'))post('/api/reset','')">WLAN neu einrichten</button></div>
+<button class="sec" onclick="if(confirm('WLAN-Daten löschen und neu einrichten?'))post('/api/reset','')">WLAN neu einrichten</button>
+<button class="sec" style="color:#FF5A5A" onclick="if(confirm('Wirklich alles zurücksetzen? Text, Farben, Rekorde, Bestenliste, Wetter und WLAN werden gelöscht. Nur der Name der Uhr bleibt.'))post('/api/factory','').then(()=>{info.textContent='Zurückgesetzt. Die Uhr startet jetzt im Einrichtungs-WLAN.'})">Auf Werkseinstellungen zurücksetzen</button>
+<p class="muted">Ideal vor dem Verschenken: Die Uhr ist danach wie neu, nur der Name bleibt.</p></div>
 </section>
 <section id="c-run" hidden>
 <div class="card">
