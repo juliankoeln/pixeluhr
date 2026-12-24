@@ -117,10 +117,15 @@ canvas{width:100%;background:#050506;border-radius:12px;border:6px solid #1d1e22
 <div class="card">
 <input type="text" class="pn" maxlength="12" placeholder="Dein Spielername" oninput="setPn(this.value)">
 <p style="font-weight:600;text-align:center" id="pwho">Du spielst links</p>
+<div id="plobby" style="display:flex;flex-direction:column;gap:12px"><p class="muted" style="text-align:center">Trag deinen Namen ein und tippe auf Start.</p>
+<button id="pgo" style="height:80px;font-size:24px" onclick="pongGo()">Start</button>
+<button class="sec" onclick="hideCtl()">Zurück</button></div>
+<div id="pplay" style="display:flex;flex-direction:column;gap:12px" hidden>
 <button id="pu" style="height:28vh;font-size:28px;touch-action:none;user-select:none;-webkit-user-select:none">▲ Hoch</button>
 <button id="pd" style="height:28vh;font-size:28px;touch-action:none;user-select:none;-webkit-user-select:none">▼ Runter</button>
 <p style="text-align:center;font-size:20px" id="pst">Stand 0:0</p>
 <div class="two"><button class="sec" onclick="pong('a=start&p='+ps)">Neues Spiel</button><button class="sec" onclick="closePong()">Beenden</button></div>
+</div>
 </div>
 </section>
 </main><script>// Copyright (c) 2009 Kazuhiko Arase
@@ -276,8 +281,8 @@ function hideCtl(){clearInterval(stT);document.getElementById('c-'+ctl).hidden=t
 let stT=0;
 function openRun(){showCtl('run');game('open');stT=setInterval(()=>game('st'),1000)}
 function closeRun(){game('stop');hideCtl()}
-function openPong(){showCtl('pong');pwho.textContent=ps==1?'Du spielst links (blau)':'Du spielst rechts (rosa)';pDone=0;
- pong(ps==2?'a=join&p=2':'a=start&p=1');stT=setInterval(()=>pong('a=hb&p='+ps),1000)}
+function openPong(){showCtl('pong');pwho.textContent=ps==1?'Du spielst links (blau)':'Du spielst rechts (rosa)';pDone=0;plobby.hidden=false;pplay.hidden=true}
+function pongGo(){plobby.hidden=true;pplay.hidden=false;pong(ps==2?'a=join&p=2':'a=start&p=1');stT=setInterval(()=>pong('a=hb&p='+ps),1000)}
 function closePong(){pRelease();pong(ps==2?'a=leave&p=2':'a=stop');hideCtl()}
 // Bestenliste (liegt auf der Uhr, den Namen merkt sich dieses Handy)
 let pn=localStorage.getItem('pn')||'';
