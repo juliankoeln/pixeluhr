@@ -95,6 +95,9 @@ canvas{width:100%;background:#050506;border-radius:12px;border:6px solid #1d1e22
 <p class="muted">Nimm die Datei pixeluhr-update.bin. Die Uhr startet danach neu, deine Einstellungen bleiben.</p></div></details>
 </div>
 <div class="card">
+<label class="row"><span style="font-weight:600">Bild drehen<br><span class="muted" style="font-weight:400">falls die Anzeige auf dem Kopf steht</span></span><input type="checkbox" class="sw" id="rot" onchange="post('/api/set','rot='+(this.checked?1:0))"></label>
+</div>
+<div class="card">
 <label for="nm" style="font-weight:600">Name der Uhr</label>
 <input type="text" id="nm" maxlength="20" placeholder="z. B. Ava">
 <p class="muted" id="nmh"></p>
@@ -102,8 +105,7 @@ canvas{width:100%;background:#050506;border-radius:12px;border:6px solid #1d1e22
 </div>
 <div class="card"><p class="muted" id="info"></p>
 <button class="sec" onclick="post('/api/reset','')">WLAN neu einrichten</button>
-<button class="sec" style="color:#FF5A5A" onclick="if(confirm('Wirklich alles zurücksetzen? Text, Farben, Rekorde, Bestenliste, Wetter und WLAN werden gelöscht. Nur der Name der Uhr bleibt.'))post('/api/factory','').then(()=>{info.textContent='Zurückgesetzt. Die Uhr startet jetzt im Einrichtungs-WLAN.'})">Auf Werkseinstellungen zurücksetzen</button>
-<p class="muted">Ideal vor dem Verschenken: Die Uhr ist danach wie neu, nur der Name bleibt.</p></div>
+<button class="sec" style="color:#FF5A5A" onclick="if(confirm('Wirklich alles zurücksetzen? Text, Farben, Rekorde, Bestenliste, Wetter und WLAN werden gelöscht. Nur der Name der Uhr bleibt.'))post('/api/factory','').then(()=>{info.textContent='Zurückgesetzt. Die Uhr startet jetzt im Einrichtungs-WLAN.'})">Auf Werkseinstellungen zurücksetzen</button></div>
 </section>
 <section id="c-run" hidden>
 <div class="card">
@@ -223,8 +225,8 @@ const q=b=>Object.fromEntries(new URLSearchParams(b||''));
 const ok=v=>Promise.resolve(new Response(typeof v=='string'?v:JSON.stringify(v)));
 window.fetch=(u,o={})=>{const a=q(o.body);
  if(u=='/api/frame')return ok(frame());
- if(u=='/api/info')return ok({ssid:'Zuhause',rssi:-58,ip:'192.168.178.210',ver:'0.7.0',b:st.b,t:st.t,tc:st.tc,tr:true,cc:st.cc,tx:st.tx,hs:G.high,nt:st.nt,ns:st.ns,ne:st.ne,nb:st.nb,night:false,au:st.au,os:st.os,nm:st.nm,wo:st.wo,wn:st.wn,wt:st.wn?st.wt:null,ws:''});
- if(u=='/api/set'){if(a.b)st.b=+a.b;if(a.cc)st.cc=a.cc;if(a.tx!=null)st.tx=+a.tx;if(a.nt!=null)st.nt=a.nt!='0';if(a.ns)st.ns=+a.ns;if(a.ne)st.ne=+a.ne;if(a.nb!=null)st.nb=+a.nb;if(a.wo!=null)st.wo=a.wo!='0';if(a.wla){st.wn=a.wn;st.wt=Math.round((Math.random()*14-3)*10)/10}if(a.nm){st.nm=a.nm;document.querySelector('h1').textContent=a.nm;document.getElementById('nmh').textContent='Gespeichert (Demo). Auf der echten Uhr startet sie jetzt neu.';return ok('ok')}return ok('ok')}
+ if(u=='/api/info')return ok({ssid:'Zuhause',rssi:-58,ip:'192.168.178.210',ver:'0.7.0',b:st.b,t:st.t,tc:st.tc,tr:true,cc:st.cc,tx:st.tx,hs:G.high,nt:st.nt,ns:st.ns,ne:st.ne,nb:st.nb,night:false,au:st.au,os:st.os,nm:st.nm,wo:st.wo,wn:st.wn,wt:st.wn?st.wt:null,ws:'',rot:!!st.rot});
+ if(u=='/api/set'){if(a.b)st.b=+a.b;if(a.cc)st.cc=a.cc;if(a.tx!=null)st.tx=+a.tx;if(a.nt!=null)st.nt=a.nt!='0';if(a.ns)st.ns=+a.ns;if(a.ne)st.ne=+a.ne;if(a.nb!=null)st.nb=+a.nb;if(a.rot!=null)st.rot=a.rot!='0';if(a.wo!=null)st.wo=a.wo!='0';if(a.wla){st.wn=a.wn;st.wt=Math.round((Math.random()*14-3)*10)/10}if(a.nm){st.nm=a.nm;document.querySelector('h1').textContent=a.nm;document.getElementById('nmh').textContent='Gespeichert (Demo). Auf der echten Uhr startet sie jetzt neu.';return ok('ok')}return ok('ok')}
  if(u=='/api/text'){const t=(a.t||'').trim();if(a.r!='0'||!t){st.t=t;st.tc=a.c}
   if(t)setMsg(t,a.c,1);else st.passes=0;st.clockSince=Date.now();return ok('ok')}
  if(u.startsWith('https://geocoding')){const n=decodeURIComponent(u.split('name=')[1]||'');return ok({results:[{name:n.charAt(0).toUpperCase()+n.slice(1),admin1:'Nordrhein-Westfalen',country_code:'DE',latitude:50.94,longitude:6.96}]})}
@@ -332,7 +334,7 @@ function nmHint(){const n=nm.value.trim()||'Pixel-Uhr';const ss=n=='Pixel-Uhr'?n
 nm.oninput=nmHint;
 function saveName(){const n=nm.value.trim();if(n.length<3){nmh.textContent='Bitte mindestens 3 Zeichen.';return}
  post('/api/set','nm='+encodeURIComponent(n)).then(r=>r.text()).then(h=>{if(h&&h!='ok'){nmh.textContent='Gespeichert. Die Uhr startet neu und ist gleich unter http://'+h+'.local erreichbar.';setTimeout(()=>location.href='http://'+h+'.local/',6000)}})}
-fetch('/api/info').then(r=>r.json()).then(i=>{myIp=i.ip;au.checked=i.au;nt.checked=i.nt;ns.value=hm(i.ns);ne.value=hm(i.ne);nb.value=i.nb;nbv.textContent=i.nb==0?'aus':i.nb+' %';if(i.night)nst.textContent='gerade aktiv';gh.textContent=gh2.textContent='Rekord: '+i.hs;wxShow(i);nm.value=i.nm;nmHint();tx.value=i.tx;os.textContent=i.os;b.value=i.b;bv.textContent=i.b+' %';saved=i.t;txt.value=i.t;tc=i.tc;markT(i.tc);markC(i.cc);showCur();
+fetch('/api/info').then(r=>r.json()).then(i=>{myIp=i.ip;au.checked=i.au;nt.checked=i.nt;ns.value=hm(i.ns);ne.value=hm(i.ne);nb.value=i.nb;nbv.textContent=i.nb==0?'aus':i.nb+' %';if(i.night)nst.textContent='gerade aktiv';gh.textContent=gh2.textContent='Rekord: '+i.hs;wxShow(i);rot.checked=i.rot;nm.value=i.nm;nmHint();tx.value=i.tx;os.textContent=i.os;b.value=i.b;bv.textContent=i.b+' %';saved=i.t;txt.value=i.t;tc=i.tc;markT(i.tc);markC(i.cc);showCur();
  info.textContent='WLAN „'+i.ssid+'“ · Signal '+i.rssi+' dBm · IP '+i.ip+' · Version '+i.ver});
 poll();
 </script></body></html>

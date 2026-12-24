@@ -90,8 +90,8 @@ const q=b=>Object.fromEntries(new URLSearchParams(b||''));
 const ok=v=>Promise.resolve(new Response(typeof v=='string'?v:JSON.stringify(v)));
 window.fetch=(u,o={})=>{const a=q(o.body);
  if(u=='/api/frame')return ok(frame());
- if(u=='/api/info')return ok({ssid:'Zuhause',rssi:-58,ip:'192.168.178.210',ver:'0.7.0',b:st.b,t:st.t,tc:st.tc,tr:true,cc:st.cc,tx:st.tx,hs:G.high,nt:st.nt,ns:st.ns,ne:st.ne,nb:st.nb,night:false,au:st.au,os:st.os,nm:st.nm,wo:st.wo,wn:st.wn,wt:st.wn?st.wt:null,ws:''});
- if(u=='/api/set'){if(a.b)st.b=+a.b;if(a.cc)st.cc=a.cc;if(a.tx!=null)st.tx=+a.tx;if(a.nt!=null)st.nt=a.nt!='0';if(a.ns)st.ns=+a.ns;if(a.ne)st.ne=+a.ne;if(a.nb!=null)st.nb=+a.nb;if(a.wo!=null)st.wo=a.wo!='0';if(a.wla){st.wn=a.wn;st.wt=Math.round((Math.random()*14-3)*10)/10}if(a.nm){st.nm=a.nm;document.querySelector('h1').textContent=a.nm;document.getElementById('nmh').textContent='Gespeichert (Demo). Auf der echten Uhr startet sie jetzt neu.';return ok('ok')}return ok('ok')}
+ if(u=='/api/info')return ok({ssid:'Zuhause',rssi:-58,ip:'192.168.178.210',ver:'0.7.0',b:st.b,t:st.t,tc:st.tc,tr:true,cc:st.cc,tx:st.tx,hs:G.high,nt:st.nt,ns:st.ns,ne:st.ne,nb:st.nb,night:false,au:st.au,os:st.os,nm:st.nm,wo:st.wo,wn:st.wn,wt:st.wn?st.wt:null,ws:'',rot:!!st.rot});
+ if(u=='/api/set'){if(a.b)st.b=+a.b;if(a.cc)st.cc=a.cc;if(a.tx!=null)st.tx=+a.tx;if(a.nt!=null)st.nt=a.nt!='0';if(a.ns)st.ns=+a.ns;if(a.ne)st.ne=+a.ne;if(a.nb!=null)st.nb=+a.nb;if(a.rot!=null)st.rot=a.rot!='0';if(a.wo!=null)st.wo=a.wo!='0';if(a.wla){st.wn=a.wn;st.wt=Math.round((Math.random()*14-3)*10)/10}if(a.nm){st.nm=a.nm;document.querySelector('h1').textContent=a.nm;document.getElementById('nmh').textContent='Gespeichert (Demo). Auf der echten Uhr startet sie jetzt neu.';return ok('ok')}return ok('ok')}
  if(u=='/api/text'){const t=(a.t||'').trim();if(a.r!='0'||!t){st.t=t;st.tc=a.c}
   if(t)setMsg(t,a.c,1);else st.passes=0;st.clockSince=Date.now();return ok('ok')}
  if(u.startsWith('https://geocoding')){const n=decodeURIComponent(u.split('name=')[1]||'');return ok({results:[{name:n.charAt(0).toUpperCase()+n.slice(1),admin1:'Nordrhein-Westfalen',country_code:'DE',latitude:50.94,longitude:6.96}]})}

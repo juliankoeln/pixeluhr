@@ -132,9 +132,10 @@ void drawStr(const String &s, int x, int y, uint32_t c) {
 }
 int strWidth(const String &s) { uint16_t buf[40]; size_t n = decodeUtf8(s, buf, 40); return textWidth(buf, n); }
 
+bool rotate180 = false;   // Einstellung: Bild auf den Kopf drehen (Matrix andersherum eingebaut)
 uint16_t ledIndex(int x, int y) {
-  if (FLIP_X) x = W - 1 - x;
-  if (FLIP_Y) y = H - 1 - y;
+  if (FLIP_X != rotate180) x = W - 1 - x;
+  if (FLIP_Y != rotate180) y = H - 1 - y;
   if (SERPENTINE_COLUMNS) return (x % 2 == 0) ? x * H + y : x * H + (H - 1 - y);
   return y * W + x;
 }
@@ -292,6 +293,8 @@ bool connectHome() {
   if (!hasCreds) return false;
   WiFi.setHostname(hostName.c_str());   // muss vor WiFi.mode stehen, sonst wird der Name ignoriert
   WiFi.mode(WIFI_STA);
+  WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);          // bei mehreren Access Points mit gleichem Namen:
+  WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);     // den mit dem besten Empfang nehmen, nicht den erstbesten
   WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t info) {
     lastDiscReason = info.wifi_sta_disconnected.reason;
   }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
@@ -394,7 +397,7 @@ void setupRoutes() {
                ",\"t\":\"" + jsonEsc(myText) + "\",\"tc\":\"" + hex6(myColor) + "\",\"tr\":" + (myRepeat ? "true" : "false") +
                ",\"cc\":\"" + hex6(clockColor) + "\",\"tx\":" + transSetting + ",\"nm\":\"" + jsonEsc(devName) + "\",\"host\":\"" + hostName + "\"" + ",\"hs\":" + gHigh + ",\"nt\":" + (nightOn ? "true" : "false") + ",\"ns\":" + nightStart +
                ",\"ne\":" + nightEnd + ",\"nb\":" + nightBright + ",\"night\":" + (isNight() ? "true" : "false") + ",\"au\":" + (autoUpdate ? "true" : "false") +
-               ",\"os\":\"" + jsonEsc(otaStatus) + "\"" + wxJson() + "}";
+               ",\"os\":\"" + jsonEsc(otaStatus) + "\"" + wxJson() + ",\"rot\":" + (rotate180 ? "true" : "false") + "}";
     server.send(200, "application/json", j);
   });
   server.on("/api/set", HTTP_POST, [] {
@@ -419,6 +422,7 @@ void setupRoutes() {
     if (server.hasArg("tx")) { transSetting = constrain(server.arg("tx").toInt(), 0, (int)T_RANDOM); prefs.putUChar("tx", transSetting); }
     if (server.hasArg("cc")) { clockColor = parseHex(server.arg("cc"), clockColor); prefs.putUInt("cc", clockColor); }
     wxSetArgs();
+    if (server.hasArg("rot")) { rotate180 = server.arg("rot") != "0"; prefs.putBool("rot", rotate180); }
     prefs.end();
     server.send(200, "text/plain", "ok");
   });
@@ -502,6 +506,7 @@ void setup() {
   loadText();
   gameLoadHigh();
   wxLoad();
+  prefs.begin("cfg", true); rotate180 = prefs.getBool("rot", false); prefs.end();
   Serial.printf("\nPixel-Uhr %s, Gerät %s\n", FW_VERSION, devId.c_str());
 
   if (!connectHome()) startSetupMode();
@@ -526,8 +531,16 @@ void loop() {
   if (!setupMode) {
     if (WiFi.status() != WL_CONNECTED) { if (!lost) lost = millis(); if (millis() - lost > 60000) ESP.restart(); }
     else lost = 0;
-  } else if (hasCreds && millis() > 120000 && WiFi.softAPgetStationNum() == 0) {
-    ESP.restart();   // z. B. Router war kurz aus: alle 2 min neu versuchen, solange niemand einrichtet
+  } else if (hasCreds) {
+    // Einrichtungs-WLAN ist offen, aber es gibt gespeicherte Daten (z. B. Router war kurz weg):
+    // alle 60 s im Hintergrund das Heim-WLAN versuchen. Klappt es, neu starten.
+    static uint32_t lastTry = 0;
+    if (WiFi.status() == WL_CONNECTED) { delay(300); ESP.restart(); }
+    if (millis() - lastTry > 60000) {
+      lastTry = millis();
+      prefs.begin("wifi", true); String s = prefs.getString("ssid", ""), p = prefs.getString("pw", ""); prefs.end();
+      if (s.length()) WiFi.begin(s.c_str(), p.c_str());
+    }
   }
 
   static uint32_t lastFrame = 0;

@@ -141,6 +141,9 @@ static const char MAIN_HTML[] = R"HTML(<!doctype html><html lang="de"><head><met
 <p class="muted">Nimm die Datei pixeluhr-update.bin. Die Uhr startet danach neu, deine Einstellungen bleiben.</p></div></details>
 </div>
 <div class="card">
+<label class="row"><span style="font-weight:600">Bild drehen<br><span class="muted" style="font-weight:400">falls die Anzeige auf dem Kopf steht</span></span><input type="checkbox" class="sw" id="rot" onchange="post('/api/set','rot='+(this.checked?1:0))"></label>
+</div>
+<div class="card">
 <label for="nm" style="font-weight:600">Name der Uhr</label>
 <input type="text" id="nm" maxlength="20" placeholder="z. B. Ava">
 <p class="muted" id="nmh"></p>
@@ -148,8 +151,7 @@ static const char MAIN_HTML[] = R"HTML(<!doctype html><html lang="de"><head><met
 </div>
 <div class="card"><p class="muted" id="info"></p>
 <button class="sec" onclick="if(confirm('WLAN-Daten löschen und neu einrichten?'))post('/api/reset','')">WLAN neu einrichten</button>
-<button class="sec" style="color:#FF5A5A" onclick="if(confirm('Wirklich alles zurücksetzen? Text, Farben, Rekorde, Bestenliste, Wetter und WLAN werden gelöscht. Nur der Name der Uhr bleibt.'))post('/api/factory','').then(()=>{info.textContent='Zurückgesetzt. Die Uhr startet jetzt im Einrichtungs-WLAN.'})">Auf Werkseinstellungen zurücksetzen</button>
-<p class="muted">Ideal vor dem Verschenken: Die Uhr ist danach wie neu, nur der Name bleibt.</p></div>
+<button class="sec" style="color:#FF5A5A" onclick="if(confirm('Wirklich alles zurücksetzen? Text, Farben, Rekorde, Bestenliste, Wetter und WLAN werden gelöscht. Nur der Name der Uhr bleibt.'))post('/api/factory','').then(()=>{info.textContent='Zurückgesetzt. Die Uhr startet jetzt im Einrichtungs-WLAN.'})">Auf Werkseinstellungen zurücksetzen</button></div>
 </section>
 <section id="c-run" hidden>
 <div class="card">
@@ -263,7 +265,7 @@ function nmHint(){const n=nm.value.trim()||'Pixel-Uhr';const ss=n=='Pixel-Uhr'?n
 nm.oninput=nmHint;
 function saveName(){const n=nm.value.trim();if(n.length<3){nmh.textContent='Bitte mindestens 3 Zeichen.';return}
  post('/api/set','nm='+encodeURIComponent(n)).then(r=>r.text()).then(h=>{if(h&&h!='ok'){nmh.textContent='Gespeichert. Die Uhr startet neu und ist gleich unter http://'+h+'.local erreichbar.';setTimeout(()=>location.href='http://'+h+'.local/',6000)}})}
-fetch('/api/info').then(r=>r.json()).then(i=>{myIp=i.ip;au.checked=i.au;nt.checked=i.nt;ns.value=hm(i.ns);ne.value=hm(i.ne);nb.value=i.nb;nbv.textContent=i.nb==0?'aus':i.nb+' %';if(i.night)nst.textContent='gerade aktiv';gh.textContent=gh2.textContent='Rekord: '+i.hs;wxShow(i);nm.value=i.nm;nmHint();tx.value=i.tx;os.textContent=i.os;b.value=i.b;bv.textContent=i.b+' %';saved=i.t;txt.value=i.t;tc=i.tc;markT(i.tc);markC(i.cc);showCur();
+fetch('/api/info').then(r=>r.json()).then(i=>{myIp=i.ip;au.checked=i.au;nt.checked=i.nt;ns.value=hm(i.ns);ne.value=hm(i.ne);nb.value=i.nb;nbv.textContent=i.nb==0?'aus':i.nb+' %';if(i.night)nst.textContent='gerade aktiv';gh.textContent=gh2.textContent='Rekord: '+i.hs;wxShow(i);rot.checked=i.rot;nm.value=i.nm;nmHint();tx.value=i.tx;os.textContent=i.os;b.value=i.b;bv.textContent=i.b+' %';saved=i.t;txt.value=i.t;tc=i.tc;markT(i.tc);markC(i.cc);showCur();
  info.textContent='WLAN „'+i.ssid+'“ · Signal '+i.rssi+' dBm · IP '+i.ip+' · Version '+i.ver});
 poll();
 </script></body></html>)HTML";
