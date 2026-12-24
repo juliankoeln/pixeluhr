@@ -56,10 +56,24 @@ function pFrame(){const now=Date.now();if(P.dir[0]||P.dir[1])P.last=now;if(now-P
  else if(P.s==2){pStep();pField();px(Math.round(P.bx),Math.round(P.by),0xF2F2F0)}
  else if(P.s==3){const t=P.sc[0]+':'+P.sc[1];text(t,(W-tw(t))>>1,1,P.lw?'FF7EB6':'7CC4FF');if(now-P.since>1500){if(P.sc[0]>=5||P.sc[1]>=5){P.s=4;P.since=now}else pServe(P.lw==0?1:0)}}
  else if(P.s==4){const lw=P.sc[0]>P.sc[1];let t=pHuman()?(lw?'LINKS!':'RECHTS!'):(lw?'GEWONNEN':'VERLOREN');if(Math.floor((now-P.since)/1500)%2)t=P.sc[0]+':'+P.sc[1];text(t,(W-tw(t))>>1,1,lw?'7CC4FF':'FF7EB6');if(now-P.since>12000)P.s=0}}
+const T={m:0,swS:0,swA:0,swR:0,tmE:0,tmL:0,tmR:0,tmD:0};
+const swN=()=>T.swA+(T.swR?Date.now()-T.swS:0),tmN=()=>T.tmR?Math.max(0,T.tmE-Date.now()):T.tmL;
+function fmtT(ms,t){const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=s%60,p=n=>String(n).padStart(2,'0');return h?h+':'+p(m)+':'+p(x):p(m)+':'+p(x)+(t?'.'+Math.floor(ms/100)%10:'')}
+function ctr(t,c){text(t,(W-tw(t))>>1,1,c)}
+function tFrame(){const now=Date.now();if(T.m==1){ctr(fmtT(swN(),1),T.swR?'4ADE80':'F2F2F0');return true}
+ if(T.tmR&&tmN()==0){T.tmR=0;T.tmL=0;T.tmD=now}
+ if(T.tmD){if(Math.floor(now/400)%2)ctr('ZEIT!','FF5A5A');if(now-T.tmD>30000){T.tmD=0;T.m=0;return false}return true}
+ const l=tmN();ctr(fmtT(l+999,0),T.tmR?(l<10000?'FFB02E':'7CC4FF'):'F2F2F0');return true}
+function tAct(a){const now=Date.now(),c=a.a;if(/^(sw|tm)/.test(c)){G.s=0;P.s=0}
+ if(c=='sw_go'){T.m=1;if(!T.swR){T.swR=1;T.swS=now}}else if(c=='sw_pause'){if(T.swR){T.swA+=now-T.swS;T.swR=0}}else if(c=='sw_reset'){T.swR=0;T.swA=0;T.m=1}
+ else if(c=='tm_go'){const x=Math.min(86400,+a.s||0);T.m=2;T.tmD=0;if(x)T.tmL=x*1000;if(!T.tmR&&T.tmL){T.tmR=1;T.tmE=now+T.tmL}}
+ else if(c=='tm_pause'){if(T.tmR){T.tmL=tmN();T.tmR=0}}else if(c=='tm_stop'){T.tmR=0;T.tmL=0;T.tmD=0;if(T.m==2)T.m=0}else if(c=='off'){T.m=0;T.tmD=0}
+ return {m:T.m,sw:swN(),sr:T.swR,tm:tmN(),tr:T.tmR,td:T.tmD?1:0}}
 function frame(){
  fb=new Array(W*H).fill(0);const now=Date.now();
  if(G.s){gFrame();shown=fb.slice();return out6()}
  if(P.s){pFrame();shown=fb.slice();return out6()}
+ if(T.m&&tFrame()){shown=fb.slice();return out6()}
  const isMsg=st.passes>0;
  if(isMsg!=st.wasMsg){st.wasMsg=isMsg;if(st.tx){prev=shown.slice();st.trans=st.tx==5?1+Math.floor(Math.random()*4):st.tx;st.tStart=now}}
  if(isMsg){const w=tw(st.msg.t);
@@ -95,6 +109,7 @@ window.fetch=(u,o={})=>{const a=q(o.body);
  if(u=='/api/text'){const t=(a.t||'').trim();if(a.r!='0'||!t){st.t=t;st.tc=a.c}
   if(t)setMsg(t,a.c,1);else st.passes=0;st.clockSince=Date.now();return ok('ok')}
  if(u.startsWith('https://geocoding')){const n=decodeURIComponent(u.split('name=')[1]||'');return ok({results:[{name:n.charAt(0).toUpperCase()+n.slice(1),admin1:'Nordrhein-Westfalen',country_code:'DE',latitude:50.94,longitude:6.96}]})}
+ if(u=='/api/tool')return ok(tAct(a));
  if(u=='/api/factory'){return ok('ok')}
  if(u=='/api/board'){if(o.method=='POST')st.board=a.b;return ok(JSON.parse(st.board))}
  if(u=='/api/pong'){const p=a.p=='2'?1:0;

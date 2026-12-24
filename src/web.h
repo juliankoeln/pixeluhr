@@ -124,6 +124,20 @@ static const char MAIN_HTML[] = R"HTML(<!doctype html><html lang="de"><head><met
 <p class="muted" style="text-align:center">Mit der Handy-Kamera scannen. Das Handy muss im selben WLAN sein wie die Uhr.<br><span id="qrurl"></span></p></div>
 </div>
 <div class="card">
+<p style="font-weight:600">Stoppuhr</p>
+<p id="swv" style="font-size:44px;text-align:center;font-variant-numeric:tabular-nums;margin:0">00:00.0</p>
+<div class="two"><button id="swb" onclick="tool(swRun?'sw_pause':'sw_go')">Start</button><button class="sec" onclick="tool('sw_reset')">Zurücksetzen</button></div>
+<button class="sec" onclick="tool('off')">Auf der Uhr ausblenden</button>
+</div>
+<div class="card">
+<p style="font-weight:600">Timer</p>
+<p id="tmv" style="font-size:44px;text-align:center;font-variant-numeric:tabular-nums;margin:0">00:00</p>
+<div style="display:flex;gap:8px"><button class="sec" style="width:auto;flex:1;padding:0 8px" onclick="tmSet(60)">1 min</button><button class="sec" style="width:auto;flex:1;padding:0 8px" onclick="tmSet(180)">3 min</button><button class="sec" style="width:auto;flex:1;padding:0 8px" onclick="tmSet(300)">5 min</button><button class="sec" style="width:auto;flex:1;padding:0 8px" onclick="tmSet(600)">10 min</button></div>
+<div style="display:flex;gap:10px;align-items:center"><input type="number" id="tmm" min="0" max="999" placeholder="Min" style="height:50px;border-radius:12px;border:1px solid #2c2d33;background:#111214;color:#F2F2F0;font-size:16px;padding:0 12px;flex:1;min-width:0"><span>:</span><input type="number" id="tms" min="0" max="59" placeholder="Sek" style="height:50px;border-radius:12px;border:1px solid #2c2d33;background:#111214;color:#F2F2F0;font-size:16px;padding:0 12px;flex:1;min-width:0"></div>
+<div class="two"><button id="tmb" onclick="tmGo()">Start</button><button class="sec" onclick="tool('tm_stop')">Stopp</button></div>
+<p class="muted">Läuft der Timer ab, blinkt auf der Uhr „ZEIT!“.</p>
+</div>
+<div class="card">
 <p style="font-weight:600">Bestenliste</p>
 <div class="two" style="align-items:flex-start"><div style="flex:1"><p class="muted">Läufer: Punkte</p><ol id="bdr" class="bd"></ol></div><div style="flex:1"><p class="muted">Pong: Siege</p><ol id="bdp" class="bd"></ol></div></div>
 <button class="sec" onclick="if(confirm('Bestenliste wirklich leeren?'))saveBoard({r:{},p:{}})">Liste leeren</button>
@@ -207,7 +221,7 @@ document.addEventListener('keydown',e=>{if(ctl=='run'&&e.code=='Space'&&document
 function tm(v){const[h,m]=v.split(':');return h*60+ +m}
 function hm(n){return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
 let ps=1,myIp='';
-function tab(t){tabs.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));['uhr','spiele','einst'].forEach(k=>document.getElementById('t-'+k).hidden=k!=t);if(t=='spiele')loadBoard();scrollTo(0,0)}
+function tab(t){tabs.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));['uhr','spiele','einst'].forEach(k=>document.getElementById('t-'+k).hidden=k!=t);if(t=='spiele'){loadBoard();tool('st')}scrollTo(0,0)}
 tabs.querySelectorAll('button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
 function showCtl(k){ctl=k;tabs.hidden=pv.hidden=true;['uhr','spiele','einst'].forEach(x=>document.getElementById('t-'+x).hidden=true);document.getElementById('c-'+k).hidden=false;scrollTo(0,0)}
 function hideCtl(){clearInterval(stT);document.getElementById('c-'+ctl).hidden=true;ctl='';gameOn=0;tabs.hidden=pv.hidden=false;tab('spiele')}
@@ -255,6 +269,16 @@ function wxFind(){const q=wq.value.trim();if(q.length<2)return;wres.innerHTML='<
   wres.innerHTML='';l.forEach(o=>{const b=document.createElement('button');b.className='sec';b.textContent=o.name+(o.admin1?', '+o.admin1:'')+(o.country_code&&o.country_code!='DE'?' ('+o.country_code+')':'');
    b.onclick=()=>{wres.innerHTML='';wq.value='';wst.textContent=o.name+' · wird geholt …';post('/api/set','wla='+o.latitude.toFixed(4)+'&wlo='+o.longitude.toFixed(4)+'&wn='+encodeURIComponent(o.name)+'&wo=1').then(()=>setTimeout(wxInfo,6000))};wres.appendChild(b)})})
  .catch(()=>{wres.innerHTML='<p class="muted">Die Ort-Suche braucht Internet auf diesem Handy.</p>'})}
+// Stoppuhr und Timer: die Uhr zählt, die Seite zeigt nur mit
+let swRun=0,tmRun=0,tl={m:0,sw:0,sr:0,tm:0,tr:0,td:0},tlAt=Date.now(),tlT=0;
+function fmt(ms,t){const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=s%60,p=n=>String(n).padStart(2,'0');return h?h+':'+p(m)+':'+p(x):p(m)+':'+p(x)+(t?'.'+Math.floor(ms/100)%10:'')}
+function tlShow(){const d=Date.now()-tlAt;swv.textContent=fmt(tl.sw+(tl.sr?d:0),1);const left=Math.max(0,tl.tm-(tl.tr?d:0));tmv.textContent=tl.td?'Zeit!':fmt(left+(left?999:0),0);
+ swRun=tl.sr;tmRun=tl.tr;swb.textContent=swRun?'Pause':(tl.sw?'Weiter':'Start');tmb.textContent=tmRun?'Pause':(tl.tm?'Weiter':'Start')}
+function tool(a){return post('/api/tool','a='+a).then(r=>r.json()).then(j=>{tl=j;tlAt=Date.now();tlShow()}).catch(()=>{})}
+function tmSet(s){tmm.value=Math.floor(s/60);tms.value=s%60;tool('tm_go&s='+s)}
+function tmGo(){if(tmRun){tool('tm_pause');return}const s=(+tmm.value||0)*60+(+tms.value||0);tool('tm_go'+(s&&!tl.tm?'&s='+s:''))}
+setInterval(()=>{if(!t_sp().hidden)tlShow()},100);setInterval(()=>{if(!t_sp().hidden&&(tl.sr||tl.tr||tl.td))tool('st')},5000);
+function t_sp(){return document.getElementById('t-spiele')}
 function stat(){fetch('/api/info').then(r=>r.json()).then(i=>{os.textContent=i.os;if(i.os.startsWith('Suche'))setTimeout(stat,2000)}).catch(()=>{os.textContent='Uhr startet neu …';setTimeout(stat,3000)})}
 function chk(){os.textContent='Suche …';post('/api/update/check','').then(()=>setTimeout(stat,2000))}
 function upl(){const f=uf.files[0];if(!f){os.textContent='Bitte zuerst eine Datei wählen.';return}

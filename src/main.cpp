@@ -253,6 +253,7 @@ uint32_t parseHex(const String &s, uint32_t def) {
 #include "ota.h"
 #include "game.h"
 #include "pong.h"
+#include "tools.h"
 
 // ---------- WLAN ----------
 // Warum die letzte WLAN-Verbindung scheiterte (für Matrix und Einrichtungsseite)
@@ -465,6 +466,7 @@ void setupRoutes() {
   setupOtaRoutes();
   setupGameRoutes();
   setupPongRoutes();
+  setupToolRoutes();
 
   // Alles andere: im Einrichtungsmodus zur Einrichtungsseite umleiten (Captive Portal)
   server.onNotFound([] {
@@ -527,7 +529,7 @@ void loop() {
   checkResetButton();
   bootOk();
   if (!setupMode) otaLoop((uint8_t)(ESP.getEfuseMac() >> 40) % 60);   // jede Uhr fragt zu einer anderen Minute
-  if (!setupMode) wxLoop(gState != G_OFF || pState != P_OFF || msgPasses > 0);
+  if (!setupMode) wxLoop(gState != G_OFF || pState != P_OFF || tlMode != TL_OFF || msgPasses > 0);
 
   // WLAN weg? Nach 60 s wieder Einrichtungs-WLAN aufmachen
   static uint32_t lost = 0;
@@ -550,9 +552,14 @@ void loop() {
   if (millis() - lastFrame >= 20) {
     lastFrame = millis();
     clearFb();
-    forceDay = gState != G_OFF || pState != P_OFF;   // beim Spielen normale Helligkeit, auch nachts
+    forceDay = gState != G_OFF || pState != P_OFF || tlMode != TL_OFF;   // beim Spielen normale Helligkeit, auch nachts
     if (gState != G_OFF || pState != P_OFF) {        // Spiel läuft: nur das Spiel zeigen
       if (gState != G_OFF) gameFrame(); else pongFrame();
+      memcpy(shownFb, fb, sizeof(fb));
+      show();
+      return;
+    }
+    if (tlMode != TL_OFF && toolFrame()) {        // Stoppuhr oder Timer läuft
       memcpy(shownFb, fb, sizeof(fb));
       show();
       return;
