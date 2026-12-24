@@ -541,6 +541,9 @@ void loop() {
     // alle 60 s im Hintergrund das Heim-WLAN versuchen. Klappt es, neu starten.
     static uint32_t lastTry = 0;
     if (WiFi.status() == WL_CONNECTED) { delay(300); ESP.restart(); }
+    // nur suchen, wenn gerade kein Handy mit dem Einrichtungs-WLAN verbunden ist
+    // (die Suche wechselt den Funkkanal und würde das Handy rauswerfen)
+    if (WiFi.softAPgetStationNum() > 0) lastTry = millis();
     if (millis() - lastTry > 60000) {
       lastTry = millis();
       prefs.begin("wifi", true); String s = prefs.getString("ssid", ""), p = prefs.getString("pw", ""); prefs.end();
