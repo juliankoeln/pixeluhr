@@ -262,7 +262,8 @@ uint8_t failReason = 0;
 String reasonText(uint8_t r) {
   switch (r) {
     case 0: return "";
-    case 2: case 202: return "Passwort falsch";
+    case 202: return "Passwort falsch";
+    case 2: return "Anmeldung abgelaufen (Router?)";
     case 15: case 204: return "Anmeldung abgebrochen (Passwort? Empfang?)";
     case 201: return "WLAN nicht gefunden (2,4 GHz? Name richtig?)";
     case 203: return "WLAN lehnt die Uhr ab";
@@ -291,6 +292,8 @@ bool connectHome() {
   prefs.end();
   hasCreds = !ssid.isEmpty();
   if (!hasCreds) return false;
+  WiFi.persistent(false);               // WLAN-Daten nicht zusätzlich im Chip speichern (sonst verbindet er beim Start doppelt)
+  WiFi.setAutoReconnect(true);
   WiFi.setHostname(hostName.c_str());   // muss vor WiFi.mode stehen, sonst wird der Name ignoriert
   WiFi.mode(WIFI_STA);
   WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);          // bei mehreren Access Points mit gleichem Namen:
