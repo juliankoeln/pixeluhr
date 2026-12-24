@@ -49,7 +49,7 @@ function saveName(){const n=document.getElementById('nm').value.trim(),h=documen
  const ss=n=='Pixel-Uhr'?n+'-%ID%':n;h.textContent='Gespeichert. Die Uhr startet neu. Ihr WLAN heißt jetzt „'+ss+'“, Passwort „'+ss.toLowerCase()+'“.'})}
 function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function scan(){document.getElementById('nets').innerHTML='<p class="muted">Suche WLANs …</p>';
-fetch('/api/scan').then(r=>r.json()).then(l=>{let h='';l.forEach(n=>{h+='<button type="button" class="net" data-s="'+esc(n.s)+'"><span>'+esc(n.s)+'</span><span class="muted">'+(n.r>-60?'stark':n.r>-75?'mittel':'schwach')+(n.o?'':' · 🔒')+'</span></button>'});
+fetch('/api/scan').then(r=>r.json()).then(l=>{let h='';const seen={};l=l.sort((x,y)=>y.r-x.r).filter(n=>n.s&&!seen[n.s]&&(seen[n.s]=1));l.forEach(n=>{h+='<button type="button" class="net" data-s="'+esc(n.s)+'"><span>'+esc(n.s)+'</span><span class="muted">'+(n.r>-60?'stark':n.r>-75?'mittel':'schwach')+(n.o?'':' · 🔒')+'</span></button>'});
 document.getElementById('nets').innerHTML=h||'<p class="muted">Kein WLAN gefunden.</p>';
 document.querySelectorAll('.net').forEach(b=>b.onclick=()=>{document.querySelectorAll('.net').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');document.getElementById('ssid').value=b.dataset.s;document.getElementById('pw').focus()})})}
 function chk(){return document.getElementById('ssid').value.length>0}
