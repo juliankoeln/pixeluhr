@@ -139,14 +139,23 @@ uint16_t ledIndex(int x, int y) {
   if (SERPENTINE_COLUMNS) return (x % 2 == 0) ? x * H + y : x * H + (H - 1 - y);
   return y * W + x;
 }
+int frameBright = -1;   // 0..255: eigene Helligkeit für dieses Bild (Wecker, Stimmungslicht), -1 = normal
+int powerMa = 1800;     // Strombremse: so viel dürfen die LEDs höchstens ziehen (USB-Netzteil 2 A)
 void show() {
+  uint32_t sum = 0;
   for (int y = 0; y < H; y++)
     for (int x = 0; x < W; x++) {
       uint32_t c = fb[y][x];
       strip.setPixelColor(ledIndex(x, y), (c >> 16) & 255, (c >> 8) & 255, c & 255);
+      sum += ((c >> 16) & 255) + ((c >> 8) & 255) + (c & 255);
     }
-  int b = isNight() ? nightBright : brightness;
-  strip.setBrightness(map(b, 0, 100, 0, MAX_BRIGHT));
+  int b = frameBright >= 0 ? frameBright : map(isNight() ? nightBright : brightness, 0, 100, 0, MAX_BRIGHT);
+  // Strombremse: jede LED-Farbe zieht bei voller Helligkeit etwa 20 mA
+  if (sum) {
+    uint64_t ma = (uint64_t)sum * b * 20 / (255ULL * 255ULL);
+    if (ma > (uint64_t)powerMa) b = (int)((uint64_t)powerMa * 255ULL * 255ULL / (20ULL * sum));
+  }
+  strip.setBrightness(constrain(b, 0, 255));
   strip.show();
 }
 
@@ -341,6 +350,7 @@ String jsonEsc(const String &in) {
 }
 
 #include "weather.h"
+#include "extras.h"
 
 // Bestenliste: die Webseite verwaltet sie, die Uhr hebt sie nur auf (damit alle Handys dieselbe sehen)
 void setupBoardRoutes() {
@@ -358,6 +368,7 @@ void setupBoardRoutes() {
 
 void setupRoutes() {
   setupBoardRoutes();
+  setupExtrasRoutes();
   server.on("/qr.js", [] { server.sendHeader("Cache-Control", "max-age=604800"); server.send(200, "application/javascript", QR_JS); });
   server.on("/style.css", [] { server.sendHeader("Cache-Control", "max-age=86400"); server.send(200, "text/css", CSS); });
 
@@ -401,7 +412,7 @@ void setupRoutes() {
                ",\"t\":\"" + jsonEsc(myText) + "\",\"tc\":\"" + hex6(myColor) + "\",\"tr\":" + (myRepeat ? "true" : "false") +
                ",\"cc\":\"" + hex6(clockColor) + "\",\"tx\":" + transSetting + ",\"nm\":\"" + jsonEsc(devName) + "\",\"host\":\"" + hostName + "\"" + ",\"hs\":" + gHigh + ",\"nt\":" + (nightOn ? "true" : "false") + ",\"ns\":" + nightStart +
                ",\"ne\":" + nightEnd + ",\"nb\":" + nightBright + ",\"night\":" + (isNight() ? "true" : "false") + ",\"au\":" + (autoUpdate ? "true" : "false") +
-               ",\"os\":\"" + jsonEsc(otaStatus) + "\"" + wxJson() + ",\"rot\":" + (rotate180 ? "true" : "false") + "}";
+               ",\"os\":\"" + jsonEsc(otaStatus) + "\"" + wxJson() + extrasJson() + ",\"pwa\":" + (powerMa > 2000 ? 4 : 2) + ",\"rot\":" + (rotate180 ? "true" : "false") + "}";
     server.send(200, "application/json", j);
   });
   server.on("/api/set", HTTP_POST, [] {
@@ -426,6 +437,8 @@ void setupRoutes() {
     if (server.hasArg("tx")) { transSetting = constrain(server.arg("tx").toInt(), 0, (int)T_RANDOM); prefs.putUChar("tx", transSetting); }
     if (server.hasArg("cc")) { clockColor = parseHex(server.arg("cc"), clockColor); prefs.putUInt("cc", clockColor); }
     wxSetArgs();
+    extrasSetArgs();
+    if (server.hasArg("pwa")) { powerMa = server.arg("pwa") == "4" ? 3500 : 1800; prefs.putUChar("pwa", powerMa > 2000 ? 4 : 2); }
     if (server.hasArg("rot")) { rotate180 = server.arg("rot") != "0"; prefs.putBool("rot", rotate180); }
     prefs.end();
     server.send(200, "text/plain", "ok");
@@ -511,6 +524,8 @@ void setup() {
   loadText();
   gameLoadHigh();
   wxLoad();
+  extrasLoad();
+  prefs.begin("cfg", true); powerMa = prefs.getUChar("pwa", 2) == 4 ? 3500 : 1800; prefs.end();
   prefs.begin("cfg", true); rotate180 = prefs.getBool("rot", false); prefs.end();
   Serial.printf("\nPixel-Uhr %s, Gerät %s\n", FW_VERSION, devId.c_str());
 
@@ -555,6 +570,12 @@ void loop() {
   if (millis() - lastFrame >= 20) {
     lastFrame = millis();
     clearFb();
+    frameBright = -1;
+    if (!setupMode && alarmFrame()) {               // Lichtwecker geht vor allem anderen
+      memcpy(shownFb, fb, sizeof(fb));
+      show();
+      return;
+    }
     forceDay = gState != G_OFF || pState != P_OFF || tlMode != TL_OFF;   // beim Spielen normale Helligkeit, auch nachts
     if (gState != G_OFF || pState != P_OFF) {        // Spiel läuft: nur das Spiel zeigen
       if (gState != G_OFF) gameFrame(); else pongFrame();
@@ -562,21 +583,28 @@ void loop() {
       show();
       return;
     }
-    if (tlMode != TL_OFF && toolFrame()) {        // Stoppuhr oder Timer läuft
+    if ((tlMode != TL_OFF && toolFrame()) || drawLiveFrame() || moodFrame()) {   // Stoppuhr/Timer, Zeichnen, Stimmungslicht
       memcpy(shownFb, fb, sizeof(fb));
       show();
       return;
     }
     static bool wasMsg = false;
-    bool isMsg = msgPasses > 0;
+    static uint32_t imgUntil = 0;
+    bool imgNow = imgUntil && (int32_t)(imgUntil - millis()) > 0;
+    if (!imgNow) imgUntil = 0;
+    bool isMsg = msgPasses > 0 || imgNow;
     if (isMsg != wasMsg) { startTransition(); wasMsg = isMsg; }
-    if (isMsg) { drawScroll(); clockSince = millis(); }
+    if (imgNow) { memcpy(fb, imgBuf, sizeof(fb)); clockSince = millis(); }
+    else if (isMsg) { drawScroll(); clockSince = millis(); }
     else {
       drawClock();
       // Gespeicherter Text kommt alle CLOCK_SECONDS wieder (nicht im Einrichtungsmodus)
       // dazwischen höchstens alle 30 s die Temperatur
       if (!setupMode && millis() - clockSince > CLOCK_SECONDS * 1000UL) {
+        String cd;
         if (wxOn && wxOk && millis() - wxShownAt > WX_SHOW_MS) { wxShownAt = millis(); setMessage(wxText(), wxColor(), 1); }
+        else if (cdList.length() && millis() - cdShownAt > CD_SHOW_MS && ((cdShownAt = millis()), (cd = cdText()).length())) { cdShownAt = millis(); setMessage(cd, 0xFF7EB6, 1); }
+        else if (imgShow && imgHave && millis() - imgShownAt > IMG_SHOW_MS) { imgShownAt = millis(); imgUntil = millis() + IMG_HOLD_MS; }
         else if (myRepeat && myText.length()) setMessage(myText, myColor, 1);
       }
     }

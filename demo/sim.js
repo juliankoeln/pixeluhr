@@ -69,11 +69,22 @@ function tAct(a){const now=Date.now(),c=a.a;if(/^(sw|tm)/.test(c)){G.s=0;P.s=0}
  else if(c=='tm_go'){const x=Math.min(86400,+a.s||0);T.m=2;T.tmD=0;if(x)T.tmL=x*1000;if(!T.tmR&&T.tmL){T.tmR=1;T.tmE=now+T.tmL}}
  else if(c=='tm_pause'){if(T.tmR){T.tmL=tmN();T.tmR=0}}else if(c=='tm_stop'){T.tmR=0;T.tmL=0;T.tmD=0;if(T.m==2)T.m=0}else if(c=='off'){T.m=0;T.tmD=0}
  return {m:T.m,sw:swN(),sr:T.swR,tm:tmN(),tr:T.tmR,td:T.tmD?1:0}}
+const X={al:false,at:420,ad:31,ar:15,mm:0,mb:40,mc:'B57BFF',cd:'2027-07-15|Mallorca',is:false,img:'',draw:'',dl:0,test:0,pwa:2};
+function hsv(h,s,v){h=((h%1)+1)%1;const i=Math.floor(h*6),f=h*6-i,p=v*(1-s),q=v*(1-f*s),t=v*(1-(1-f)*s);const[r,g,b]=[[v,t,p],[q,v,p],[p,v,t],[p,q,v],[t,p,v],[v,p,q]][i%6];return (Math.round(r*255)<<16)|(Math.round(g*255)<<8)|Math.round(b*255)}
+function sc(c,f){return (Math.round((c>>16&255)*f)<<16)|(Math.round((c>>8&255)*f)<<8)|Math.round((c&255)*f)}
+function xSun(p){const S=[[0,255,50,0],[.3,255,120,20],[.6,255,185,110],[1,255,240,225]];let c=0xFFF0E1;for(let i=1;i<4;i++)if(p<=S[i][0]){const f=(p-S[i-1][0])/(S[i][0]-S[i-1][0]);c=(Math.round(S[i-1][1]+f*(S[i][1]-S[i-1][1]))<<16)|(Math.round(S[i-1][2]+f*(S[i][2]-S[i-1][2]))<<8)|Math.round(S[i-1][3]+f*(S[i][3]-S[i-1][3]));break}
+ const v=0.25+0.75*p*p;fb.fill(sc(c,v));const d=new Date(),t=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');const b=fb.slice();text(t,(W-tw(t))>>1,1,'000001');for(let i=0;i<256;i++)if(fb[i]==1)fb[i]=0;else fb[i]=b[i]}
+const FL=new Array(32).fill(.8);
+function xMood(t){const v=0.3+0.7*X.mb/100;for(let x=0;x<W;x++){FL[x]=Math.max(.55,Math.min(1,FL[x]+(Math.random()*20-10)/100));for(let y=0;y<H;y++){let c;
+ if(X.mm==1)c=0xFF9638;else if(X.mm==2)c=sc(0xFF7814,FL[x]*(0.75+0.25*y/(H-1)));else if(X.mm==3)c=hsv(x/32+t/8000,1,1);else if(X.mm==4)c=hsv(t/20000,.9,1);else c=parseInt(X.mc,16);fb[y*W+x]=sc(c,v)}}}
 function frame(){
  fb=new Array(W*H).fill(0);const now=Date.now();
+ if(X.test&&now-X.test<25000){xSun(Math.min(1,(now-X.test)/20000));shown=fb.slice();return out6()}
  if(G.s){gFrame();shown=fb.slice();return out6()}
  if(P.s){pFrame();shown=fb.slice();return out6()}
  if(T.m&&tFrame()){shown=fb.slice();return out6()}
+ if(X.dl>now){for(let i=0;i<256;i++)fb[i]=parseInt(X.draw.substr(i*6,6),16)||0;shown=fb.slice();return out6()}
+ if(X.mm){xMood(now);shown=fb.slice();return out6()}
  const isMsg=st.passes>0;
  if(isMsg!=st.wasMsg){st.wasMsg=isMsg;if(st.tx){prev=shown.slice();st.trans=st.tx==5?1+Math.floor(Math.random()*4):st.tx;st.tStart=now}}
  if(isMsg){const w=tw(st.msg.t);
@@ -104,11 +115,15 @@ const q=b=>Object.fromEntries(new URLSearchParams(b||''));
 const ok=v=>Promise.resolve(new Response(typeof v=='string'?v:JSON.stringify(v)));
 window.fetch=(u,o={})=>{const a=q(o.body);
  if(u=='/api/frame')return ok(frame());
- if(u=='/api/info')return ok({ssid:'Zuhause',rssi:-58,ip:'192.168.178.210',ver:'0.7.0',b:st.b,t:st.t,tc:st.tc,tr:true,cc:st.cc,tx:st.tx,hs:G.high,nt:st.nt,ns:st.ns,ne:st.ne,nb:st.nb,night:false,au:st.au,os:st.os,nm:st.nm,wo:st.wo,wn:st.wn,wt:st.wn?st.wt:null,ws:'',rot:!!st.rot});
- if(u=='/api/set'){if(a.b)st.b=+a.b;if(a.cc)st.cc=a.cc;if(a.tx!=null)st.tx=+a.tx;if(a.nt!=null)st.nt=a.nt!='0';if(a.ns)st.ns=+a.ns;if(a.ne)st.ne=+a.ne;if(a.nb!=null)st.nb=+a.nb;if(a.rot!=null)st.rot=a.rot!='0';if(a.wo!=null)st.wo=a.wo!='0';if(a.wla){st.wn=a.wn;st.wt=Math.round((Math.random()*14-3)*10)/10}if(a.nm){st.nm=a.nm;document.querySelector('h1').textContent=a.nm;document.getElementById('nmh').textContent='Gespeichert (Demo). Auf der echten Uhr startet sie jetzt neu.';return ok('ok')}return ok('ok')}
+ if(u=='/api/info')return ok({ssid:'Zuhause',rssi:-58,ip:'192.168.178.210',ver:'0.7.0',b:st.b,t:st.t,tc:st.tc,tr:true,cc:st.cc,tx:st.tx,hs:G.high,nt:st.nt,ns:st.ns,ne:st.ne,nb:st.nb,night:false,au:st.au,os:st.os,nm:st.nm,al:X.al,at:X.at,ad:X.ad,ar:X.ar,aring:false,mm:X.mm,mb:X.mb,mc:X.mc,cd:X.cd,is:X.is,ih:!!X.img,pwa:X.pwa,wo:st.wo,wn:st.wn,wt:st.wn?st.wt:null,ws:'',rot:!!st.rot});
+ if(u=='/api/set'){if(a.b)st.b=+a.b;if(a.cc)st.cc=a.cc;if(a.tx!=null)st.tx=+a.tx;if(a.nt!=null)st.nt=a.nt!='0';if(a.ns)st.ns=+a.ns;if(a.ne)st.ne=+a.ne;if(a.nb!=null)st.nb=+a.nb;if(a.al!=null)X.al=a.al!='0';if(a.at)X.at=+a.at;if(a.ad!=null)X.ad=+a.ad;if(a.ar)X.ar=+a.ar;if(a.cd!=null)X.cd=a.cd;if(a.is!=null)X.is=a.is!='0';if(a.pwa)X.pwa=+a.pwa;if(a.rot!=null)st.rot=a.rot!='0';if(a.wo!=null)st.wo=a.wo!='0';if(a.wla){st.wn=a.wn;st.wt=Math.round((Math.random()*14-3)*10)/10}if(a.nm){st.nm=a.nm;document.querySelector('h1').textContent=a.nm;document.getElementById('nmh').textContent='Gespeichert (Demo). Auf der echten Uhr startet sie jetzt neu.';return ok('ok')}return ok('ok')}
  if(u=='/api/text'){const t=(a.t||'').trim();if(a.r!='0'||!t){st.t=t;st.tc=a.c}
   if(t)setMsg(t,a.c,1);else st.passes=0;st.clockSince=Date.now();return ok('ok')}
  if(u.startsWith('https://geocoding')){const n=decodeURIComponent(u.split('name=')[1]||'');return ok({results:[{name:n.charAt(0).toUpperCase()+n.slice(1),admin1:'Nordrhein-Westfalen',country_code:'DE',latitude:50.94,longitude:6.96}]})}
+ if(u=='/api/alarm'){if(a.a=='test')X.test=Date.now();else X.test=0;return ok('ok')}
+ if(u=='/api/mood'){if(a.m!=null)X.mm=+a.m;if(a.b)X.mb=+a.b;if(a.c)X.mc=a.c;return ok('ok')}
+ if(u=='/api/draw'){if(a.f&&a.a!='end'){X.draw=a.f;X.dl=Date.now()+60000}if(a.a=='end')X.dl=0;if(a.a=='save')X.img=a.f;return ok('ok')}
+ if(u=='/api/img')return ok(X.img);
  if(u=='/api/tool')return ok(tAct(a));
  if(u=='/api/factory'){return ok('ok')}
  if(u=='/api/board'){if(o.method=='POST')st.board=a.b;return ok(JSON.parse(st.board))}
