@@ -69,7 +69,7 @@ function tAct(a){const now=Date.now(),c=a.a;if(/^(sw|tm)/.test(c)){G.s=0;P.s=0}
  else if(c=='tm_go'){const x=Math.min(86400,+a.s||0);T.m=2;T.tmD=0;if(x)T.tmL=x*1000;if(!T.tmR&&T.tmL){T.tmR=1;T.tmE=now+T.tmL}}
  else if(c=='tm_pause'){if(T.tmR){T.tmL=tmN();T.tmR=0}}else if(c=='tm_stop'){T.tmR=0;T.tmL=0;T.tmD=0;if(T.m==2)T.m=0}else if(c=='off'){T.m=0;T.tmD=0}
  return {m:T.m,sw:swN(),sr:T.swR,tm:tmN(),tr:T.tmR,td:T.tmD?1:0}}
-const X={al:false,at:420,ad:31,ar:15,mm:0,mb:40,mc:'B57BFF',cd:'2027-07-15|Mallorca',is:false,img:'',draw:'',dl:0,test:0,pwa:2};
+const X={al:false,at:420,ad:31,ar:15,mm:0,mb:40,mc:'B57BFF',cd:'2027-07-15|Mallorca',is:false,img:'',draw:'',dl:0,test:0,pwa:4};
 function hsv(h,s,v){h=((h%1)+1)%1;const i=Math.floor(h*6),f=h*6-i,p=v*(1-s),q=v*(1-f*s),t=v*(1-(1-f)*s);const[r,g,b]=[[v,t,p],[q,v,p],[p,v,t],[p,q,v],[t,p,v],[v,p,q]][i%6];return (Math.round(r*255)<<16)|(Math.round(g*255)<<8)|Math.round(b*255)}
 function sc(c,f){return (Math.round((c>>16&255)*f)<<16)|(Math.round((c>>8&255)*f)<<8)|Math.round((c&255)*f)}
 function xSun(p){const S=[[0,255,50,0],[.3,255,120,20],[.6,255,185,110],[1,255,240,225]];let c=0xFFF0E1;for(let i=1;i<4;i++)if(p<=S[i][0]){const f=(p-S[i-1][0])/(S[i][0]-S[i-1][0]);c=(Math.round(S[i-1][1]+f*(S[i][1]-S[i-1][1]))<<16)|(Math.round(S[i-1][2]+f*(S[i][2]-S[i-1][2]))<<8)|Math.round(S[i-1][3]+f*(S[i][3]-S[i-1][3]));break}

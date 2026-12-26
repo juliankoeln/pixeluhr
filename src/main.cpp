@@ -140,7 +140,7 @@ uint16_t ledIndex(int x, int y) {
   return y * W + x;
 }
 int frameBright = -1;   // 0..255: eigene Helligkeit für dieses Bild (Wecker, Stimmungslicht), -1 = normal
-int powerMa = 1800;     // Strombremse: so viel dürfen die LEDs höchstens ziehen (USB-Netzteil 2 A)
+int powerMa = 3500;     // Strombremse: so viel dürfen die LEDs höchstens ziehen (5-V-Netzteil 4 A)
 void show() {
   uint32_t sum = 0;
   for (int y = 0; y < H; y++)
@@ -525,7 +525,7 @@ void setup() {
   gameLoadHigh();
   wxLoad();
   extrasLoad();
-  prefs.begin("cfg", true); powerMa = prefs.getUChar("pwa", 2) == 4 ? 3500 : 1800; prefs.end();
+  prefs.begin("cfg", true); powerMa = prefs.getUChar("pwa", 4) == 4 ? 3500 : 1800; prefs.end();
   prefs.begin("cfg", true); rotate180 = prefs.getBool("rot", false); prefs.end();
   Serial.printf("\nPixel-Uhr %s, Gerät %s\n", FW_VERSION, devId.c_str());
 
